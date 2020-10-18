@@ -2,6 +2,8 @@
 
 #ifndef PINTOS_42_FIXED_POINT_H
 #define PINTOS_42_FIXED_POINT_H
+#include<stdint.h>
+
 
 typedef int32_t fixed_point; /* represents a 17.14 fixed point number */
 

@@ -3,7 +3,6 @@
 
 
 
-
 fixed_point int_to_fixed_point(int n);
 
 int round_to_int(fixed_point fp);
@@ -28,7 +27,7 @@ int_to_fixed_point(int n)
 int
 round_to_int(fixed_point fp)
 {
-    return n / BIT_FACTOR;
+    return fp / BIT_FACTOR;
 }
 
 int
@@ -80,7 +79,7 @@ mul_fp_int(fixed_point fp, int n)
 fixed_point
 div_fp_fp(fixed_point fp1, fixed_point fp2)
 {
-    return ((int64_t fp1) * BIT_FACTOR) / fp2;
+    return (((int64_t) fp1) * BIT_FACTOR) / fp2;
 }
 
 fixed_point
