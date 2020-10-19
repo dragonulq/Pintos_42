@@ -51,9 +51,9 @@ static long long idle_ticks;    /* # of timer ticks spent idle. */
 static long long kernel_ticks;  /* # of timer ticks in kernel threads. */
 static long long user_ticks;    /* # of timer ticks in user programs. */
 
-/* Initial load_avg with value 0. */
-static fixed_point load_avg = (fixed_point) 0;
 
+static fixed_point load_avg = (fixed_point) 0; /* Initial load_avg with value 0. */
+static int ready_threads = 0; /* Number pf threads ready to run */
 
 /* Scheduling. */
 #define TIME_SLICE 4            /* # of timer ticks to give each thread. */
@@ -71,10 +71,13 @@ static struct thread *running_thread (void);
 static struct thread *next_thread_to_run (void);
 static void init_thread (struct thread *, const char *name, int priority);
 static bool is_thread (struct thread *) UNUSED;
-                                        static void *alloc_frame (struct thread *, size_t size);
-                                        static void schedule (void);
-                                        void thread_schedule_tail (struct thread *prev);
-                                        static tid_t allocate_tid (void);
+static void *alloc_frame (struct thread *, size_t size);
+static void schedule (void);
+void thread_schedule_tail (struct thread *prev);
+static tid_t allocate_tid (void);
+void update_load_avg(int ticks);
+void update_recent_cpu(struct thread *t);
+
 
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
@@ -89,8 +92,8 @@ static bool is_thread (struct thread *) UNUSED;
 
    It is not safe to call thread_current() until this function
    finishes. */
-        void
-        thread_init (void)
+void
+thread_init (void)
 {
     ASSERT (intr_get_level () == INTR_OFF);
 
@@ -377,8 +380,7 @@ thread_set_nice (int nice UNUSED)
 int
 thread_get_nice (void)
 {
-    /* Not yet implemented. */
-    return 0;
+    return thread_current()->nice;
 }
 
 /* Returns 100 times the system load average. */
@@ -388,12 +390,37 @@ thread_get_load_avg (void)
     return round_to_nearest_int(mul_fp_int(load_avg, 100));
 }
 
+
+void 
+update_load_avg(int ticks)
+{
+    ASSERT(ready_threads >= 0);
+
+    load_avg = add_fp_fp(
+                 mul_fp_fp(load_avg, LOAD_AVG_FACTOR),
+                 mul_fp_int(READY_THREAD_FACTOR, ready_threads)
+               );
+
+     /* Update the recent_cpu value of every thread. */
+     thread_foreach(update_recent_cpu, NULL);
+}
+
+
 /* Returns 100 times the current thread's recent_cpu value. */
 int
 thread_get_recent_cpu (void)
 {
     return round_to_nearest_int(mul_fp_int(thread_current()->recent_cpu,
                                                   100));
+}
+
+void
+update_recent_cpu(struct thread *t)
+{
+    fixed_point factor= div_fp_fp(mul_fp_int(load_avg, 2), 
+                                add_fp_int(mul_fp_int(load_avg, 2), 1));
+    t->recent_cpu = add_fp_int(mul_fp_fp(factor, t->recent_cpu), 
+                                t->nice);
 }
 
 /* Idle thread.  Executes when no other thread is ready to run.

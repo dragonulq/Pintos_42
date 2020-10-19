@@ -26,6 +26,10 @@ typedef int tid_t;
 #define PRI_DEFAULT 31                  /* Default priority. */
 #define PRI_MAX 63                      /* Highest priority. */
 
+
+#define LOAD_AVG_FACTOR      div_fp_int(int_to_fixed_point(59), 60)
+#define READY_THREAD_FACTOR  div_fp_int(int_to_fixed_point(1), 60)
+
 /* A kernel thread or user process.
 
    Each thread structure is stored in its own 4 kB page.  The
@@ -100,6 +104,7 @@ struct thread
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
 
     fixed_point recent_cpu;
+    int nice;
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
@@ -152,4 +157,6 @@ int thread_get_load_avg (void);
    from the smallest tot the largest waiting time. */
 bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux);
 
+void update_load_avg(int ticks);
+void update_recent_cpu(struct thread *t);
 #endif /* threads/thread.h */
