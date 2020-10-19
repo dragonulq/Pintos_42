@@ -348,9 +348,18 @@ thread_foreach (thread_action_func *func, void *aux)
 
 /* Sets the current thread's priority to NEW_PRIORITY. */
 void
-thread_set_priority (int new_priority)
-{
-    thread_current ()->priority = new_priority;
+thread_set_priority (int new_priority) {
+
+  thread_current()->priority = new_priority;
+  struct list_elem *e,*max;
+  struct thread *t;
+  for(e = list_begin(&ready_list);e != list_end(&ready_list);e = list_next(e)) {
+    t = list_entry(e, struct thread, elem);
+    if(t->priority > new_priority) {
+      thread_yield();
+      return;
+    }    
+  }  
 }
 
 /* Returns the current thread's priority. */
