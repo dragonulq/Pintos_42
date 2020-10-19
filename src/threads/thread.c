@@ -11,6 +11,7 @@
 #include "threads/switch.h"
 #include "threads/synch.h"
 #include "threads/vaddr.h"
+#include "threads/fixed_point.h"
 #ifdef USERPROG
 #include "userprog/process.h"
 #endif
@@ -49,6 +50,10 @@ struct kernel_thread_frame
 static long long idle_ticks;    /* # of timer ticks spent idle. */
 static long long kernel_ticks;  /* # of timer ticks in kernel threads. */
 static long long user_ticks;    /* # of timer ticks in user programs. */
+
+/* Initial load_avg with value 0. */
+static fixed_point load_avg = (fixed_point) 0;
+
 
 /* Scheduling. */
 #define TIME_SLICE 4            /* # of timer ticks to give each thread. */
@@ -98,6 +103,7 @@ static bool is_thread (struct thread *) UNUSED;
     init_thread (initial_thread, "main", PRI_DEFAULT);
     initial_thread->status = THREAD_RUNNING;
     initial_thread->tid = allocate_tid ();
+
 }
 
 /* Starts preemptive thread scheduling by enabling interrupts.
@@ -379,16 +385,15 @@ thread_get_nice (void)
 int
 thread_get_load_avg (void)
 {
-    /* Not yet implemented. */
-    return 0;
+    return round_to_nearest_int(mul_fp_int(load_avg, 100));
 }
 
 /* Returns 100 times the current thread's recent_cpu value. */
 int
 thread_get_recent_cpu (void)
 {
-    /* Not yet implemented. */
-    return 0;
+    return round_to_nearest_int(mul_fp_int(thread_current()->recent_cpu,
+                                                  100));
 }
 
 /* Idle thread.  Executes when no other thread is ready to run.

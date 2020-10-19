@@ -99,6 +99,7 @@ struct thread
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
 
+    fixed_point recent_cpu;
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
