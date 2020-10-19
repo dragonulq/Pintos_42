@@ -195,7 +195,20 @@ lock_acquire (struct lock *lock)
     ASSERT (lock != NULL);
     ASSERT (!intr_context ());
     ASSERT (!lock_held_by_current_thread (lock));
+    /*If the owner of the lock has lower priority, then we
+      swap the priorities of the current thread and the thread
+      which owns the lock.*/
+    if (lock->owner->priority < thread_current ()->priority)
+    {
+        lock->owner->old_priority = lock->owner->priority;
+        lock->owner->priority = thread_current ()->priority;
+       /* if (lock->owner->elem->prev->next == lock->owner->elem)
+        {
 
+        } */ 
+        thread_current ()->old_priority = thread_current ()->priority;
+        thread_set_priority (lock->owner->old_priority);
+    }     
     sema_down (&lock->semaphore);
     lock->holder = thread_current ();
 }

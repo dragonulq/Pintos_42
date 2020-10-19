@@ -66,11 +66,12 @@ static struct thread *running_thread (void);
 static struct thread *next_thread_to_run (void);
 static void init_thread (struct thread *, const char *name, int priority);
 static bool is_thread (struct thread *) UNUSED;
-                                        static void *alloc_frame (struct thread *, size_t size);
-                                        static void schedule (void);
-                                        void thread_schedule_tail (struct thread *prev);
-                                        static tid_t allocate_tid (void);
-
+static void *alloc_frame (struct thread *, size_t size);
+static void schedule (void);
+void thread_schedule_tail (struct thread *prev);
+static tid_t allocate_tid (void);
+static bool compare_helper(const struct list_elem *a, const struct list_elem *b,
+                           void *aux); 
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
    general and it is possible in this case only because loader.S
@@ -252,7 +253,8 @@ thread_unblock (struct thread *t)
 
     old_level = intr_disable ();
     ASSERT (t->status == THREAD_BLOCKED);
-    list_push_back (&ready_list, &t->elem);
+    //list_push_back (&ready_list, &t->elem);
+    list_insert_ordered (&ready_list, &t->elem, compare_priority , NULL);
     t->status = THREAD_READY;
     intr_set_level (old_level);
 }
@@ -323,7 +325,7 @@ thread_yield (void)
 
     old_level = intr_disable ();
     if (cur != idle_thread)
-        list_push_back (&ready_list, &cur->elem);
+        list_insert_ordered (&ready_list, &cur->elem, compare_priority, NULL);
     cur->status = THREAD_READY;
     schedule ();
     intr_set_level (old_level);
@@ -348,18 +350,15 @@ thread_foreach (thread_action_func *func, void *aux)
 
 /* Sets the current thread's priority to NEW_PRIORITY. */
 void
-thread_set_priority (int new_priority) {
-
-  thread_current()->priority = new_priority;
-  struct list_elem *e,*max;
-  struct thread *t;
-  for(e = list_begin(&ready_list);e != list_end(&ready_list);e = list_next(e)) {
-    t = list_entry(e, struct thread, elem);
-    if(t->priority > new_priority) {
-      thread_yield();
-      return;
+thread_set_priority (int new_priority) 
+{
+    thread_current()->priority = new_priority;
+    struct list_elem *begin = list_begin(&ready_list);
+    if (list_entry(begin, struct thread, elem)->priority > 
+        thread_current ()->priority) 
+    {  
+        thread_yield ();
     }    
-  }  
 }
 
 /* Returns the current thread's priority. */
@@ -615,7 +614,14 @@ bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *
 
     return t1->wait_time < t2->wait_time;
 }
-
+static bool
+compare_priority (const struct list_elem *a, const struct list_elem *b, 
+                  void *aux)
+{
+    const struct thread *t1 = list_entry (a, struct thread, elem);
+    const struct thread *t2 = list_entry (b, struct thread, elem);
+    return t1->priority > t2->priority;
+}
 /* Offset of `stack' member within `struct thread'.
    Used by switch.S, which can't figure it out on its own. */
 uint32_t thread_stack_ofs = offsetof (struct thread, stack);
