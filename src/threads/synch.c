@@ -179,6 +179,7 @@ lock_init (struct lock *lock)
 
     lock->holder = NULL;
     sema_init (&lock->semaphore, 1);
+    lock->is_donating = false;
 }
 
 /* Acquires LOCK, sleeping until it becomes available if
@@ -202,8 +203,8 @@ lock_acquire (struct lock *lock)
     struct list_elem *e = &holder->elem;  
     if (holder->priority < thread_current ()->priority)
     {
-        holder->old_priority = holder->priority;
         holder->priority = thread_current ()->priority;
+        lock->is_donating = true;
         /*Checking if the holder of the lock is in the ready_list*/
        /* if (e->prev->next != e)  
         {   
@@ -212,9 +213,8 @@ lock_acquire (struct lock *lock)
             t->status = THREAD_READY;
             list_insert_ordered (e, struct thread, elem);  
 
-        } */ 
-        thread_current ()->old_priority = thread_current ()->priority;
-        thread_set_priority (lock->owner->old_priority);
+        } */
+       // Need to correct the order list, too. 
     }     
     sema_down (&lock->semaphore);
     lock->holder = thread_current ();
@@ -250,15 +250,11 @@ lock_release (struct lock *lock)
 {
     ASSERT (lock != NULL);
     ASSERT (lock_held_by_current_thread (lock));
-    
-    /* If the old priority is assigned to positive value,
-     * then the lock is donated.
-     * So, we reset the priority. */
-    if (lock->owner->old_priority == lock->owner->priority)
+
+    if (lock->is_donating)
     {
         thread_current ()->priority = thread_current ()->old_priority;
-        thread_current ()->old_priority = -1;
-        /* same with lock owner? */
+        lock->is_donating = false;
     }
     lock->holder = NULL;
     sema_up (&lock->semaphore);

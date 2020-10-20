@@ -85,8 +85,8 @@ static bool compare_helper(const struct list_elem *a, const struct list_elem *b,
 
    It is not safe to call thread_current() until this function
    finishes. */
-        void
-        thread_init (void)
+void
+thread_init (void)
 {
     ASSERT (intr_get_level () == INTR_OFF);
 
@@ -490,6 +490,7 @@ init_thread (struct thread *t, const char *name, int priority)
     strlcpy (t->name, name, sizeof t->name);
     t->stack = (uint8_t *) t + PGSIZE;
     t->priority = priority;
+    t->old_priority = priority;
     t->magic = THREAD_MAGIC;
 
     sema_init(&t->sem, 0);  /* Init the semaphore in the DOWN state */
