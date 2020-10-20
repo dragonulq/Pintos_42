@@ -198,12 +198,19 @@ lock_acquire (struct lock *lock)
     /*If the owner of the lock has lower priority, then we
       swap the priorities of the current thread and the thread
       which owns the lock.*/
-    if (lock->owner->priority < thread_current ()->priority)
+    struct thread *holder = lock->owner;
+    struct list_elem *e = &holder->elem;  
+    if (holder->priority < thread_current ()->priority)
     {
-        lock->owner->old_priority = lock->owner->priority;
-        lock->owner->priority = thread_current ()->priority;
-       /* if (lock->owner->elem->prev->next == lock->owner->elem)
-        {
+        holder->old_priority = holder->priority;
+        holder->priority = thread_current ()->priority;
+        /*Checking if the holder of the lock is in the ready_list*/
+       /* if (e->prev->next != e)  
+        {   
+            struct thread *t = list_entry (e, struct thread, 
+                                           elem);
+            t->status = THREAD_READY;
+            list_insert_ordered (e, struct thread, elem);  
 
         } */ 
         thread_current ()->old_priority = thread_current ()->priority;
