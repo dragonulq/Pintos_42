@@ -243,7 +243,16 @@ lock_release (struct lock *lock)
 {
     ASSERT (lock != NULL);
     ASSERT (lock_held_by_current_thread (lock));
-
+    
+    /* If the old priority is assigned to positive value,
+     * then the lock is donated.
+     * So, we reset the priority. */
+    if (lock->owner->old_priority == lock->owner->priority)
+    {
+        thread_current ()->priority = thread_current ()->old_priority;
+        thread_current ()->old_priority = -1;
+        /* same with lock owner? */
+    }
     lock->holder = NULL;
     sema_up (&lock->semaphore);
 }
