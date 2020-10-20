@@ -490,8 +490,12 @@ init_thread (struct thread *t, const char *name, int priority)
     strlcpy (t->name, name, sizeof t->name);
     t->stack = (uint8_t *) t + PGSIZE;
     t->priority = priority;
+<<<<<<< HEAD
     t->old_priority = -1;
     receiver_level = 0;
+=======
+    t->old_priority = priority;
+>>>>>>> 346e520... changed the nature of old_priority and added flag to lock
     t->magic = THREAD_MAGIC;
 
     sema_init(&t->sem, 0);  /* Init the semaphore in the DOWN state */
