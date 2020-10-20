@@ -352,13 +352,18 @@ thread_foreach (thread_action_func *func, void *aux)
 void
 thread_set_priority (int new_priority) 
 {
-    thread_current()->priority = new_priority;
     struct list_elem *begin = list_begin(&ready_list);
-    if (list_entry(begin, struct thread, elem)->priority > 
-        thread_current ()->priority) 
-    {  
-        thread_yield ();
-    }    
+    if (thread_current ()->old_priority == -1)
+    {
+        thread_current ()->priority = new_priority;
+        if (list_entry(begin, struct thread, elem)->priority > 
+            thread_current ()->priority) 
+                thread_yield ();
+    }
+    // Implementation idea:
+    // Make old_priority and priority equal then operate on set_priority based
+    // on old_priority so that you don't ruin the donation of priority
+    thread_current ()->old_priority = new_priority;
 }
 
 /* Returns the current thread's priority. */

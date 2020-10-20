@@ -98,6 +98,7 @@ struct thread
     int wait_time;                      /* Waiting time. */
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
+    int receiver_level;                 /* The nested donation level of thread. */
 
 
 #ifdef USERPROG
