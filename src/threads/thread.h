@@ -25,11 +25,12 @@ typedef int tid_t;
 #define PRI_MIN 0                       /* Lowest priority. */
 #define PRI_DEFAULT 31                  /* Default priority. */
 #define PRI_MAX 63                      /* Highest priority. */
-
-
 #define LOAD_AVG_FACTOR      div_fp_int(int_to_fixed_point(59), 60)
 #define READY_THREAD_FACTOR  div_fp_int(int_to_fixed_point(1), 60)
-
+#define MAX_NICE 20
+#define MIN_NICE -20
+#define NICE_FACTOR 2
+#define RECENT_CPU_FACTOR 4
 /* A kernel thread or user process.
 
    Each thread structure is stored in its own 4 kB page.  The
@@ -159,4 +160,6 @@ bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *
 
 void update_load_avg(int ticks);
 void update_recent_cpu(struct thread *t);
+void update_priority(struct thread *t);
+
 #endif /* threads/thread.h */

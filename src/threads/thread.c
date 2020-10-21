@@ -77,7 +77,7 @@ void thread_schedule_tail (struct thread *prev);
 static tid_t allocate_tid (void);
 void update_load_avg(int ticks);
 void update_recent_cpu(struct thread *t);
-
+void update_priority(struct thread *t);
 
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
@@ -373,8 +373,29 @@ thread_get_priority (void)
 void
 thread_set_nice (int nice UNUSED)
 {
-    /* Not yet implemented. */
+    if(nice > MAX_NICE) 
+    {
+        thread_current()->nice = MAX_NICE;
+    } else if (nice < MIN_NICE) 
+    {
+        thread_current()->nice = MIN_NICE;
+    } else 
+    {
+        thread_current()->nice = nice;
+    }
+    update_priority(thread_current());
+    enum intr_level old_level = intr_disable();
+    //method to choose the highest priority thread
+    intr_set_level(old_level);
 }
+
+
+
+void update_priority(struct thread * t) {
+  int new_priority = int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR) - div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR);
+  t->priority = new_priority < PRI_MIN ? PRI_MIN : new_priority;
+}
+
 
 /* Returns the current thread's nice value. */
 int
@@ -410,8 +431,7 @@ update_load_avg(int ticks)
 int
 thread_get_recent_cpu (void)
 {
-    return round_to_nearest_int(mul_fp_int(thread_current()->recent_cpu,
-                                                  100));
+    return round_to_nearest_int(mul_fp_int(thread_current()->recent_cpu, 100));
 }
 
 void
