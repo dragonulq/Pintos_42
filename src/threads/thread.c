@@ -359,11 +359,15 @@ thread_set_priority (int new_priority)
         if (list_entry(begin, struct thread, elem)->priority > 
             thread_current ()->priority) 
                 thread_yield ();
+    } 
+    else
+    {
+        thread_current ()->old_priority = new_priority;
     }
+        
     // Implementation idea:
     // Make old_priority and priority equal then operate on set_priority based
     // on old_priority so that you don't ruin the donation of priority
-    thread_current ()->old_priority = new_priority;
 }
 
 /* Returns the current thread's priority. */
@@ -490,7 +494,7 @@ init_thread (struct thread *t, const char *name, int priority)
     strlcpy (t->name, name, sizeof t->name);
     t->stack = (uint8_t *) t + PGSIZE;
     t->priority = priority;
-    t->old_priority = priority;
+    t->old_priority = -1;
     t->magic = THREAD_MAGIC;
 
     sema_init(&t->sem, 0);  /* Init the semaphore in the DOWN state */
@@ -620,13 +624,17 @@ bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *
 
     return t1->wait_time < t2->wait_time;
 }
+/*We order the list according to priorities, but if they are equal
+ we also take into account if they are part of a nested donation*/
 static bool
 compare_priority (const struct list_elem *a, const struct list_elem *b, 
                   void *aux)
 {
     const struct thread *t1 = list_entry (a, struct thread, elem);
     const struct thread *t2 = list_entry (b, struct thread, elem);
-    return t1->priority > t2->priority;
+    return t1->priority ==  t2->priority ? 
+           t1->receiver_level > t2->receiver_level :
+           t1->priority > t2->priority;
 }
 /* Offset of `stack' member within `struct thread'.
    Used by switch.S, which can't figure it out on its own. */

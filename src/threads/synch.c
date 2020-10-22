@@ -199,25 +199,33 @@ lock_acquire (struct lock *lock)
     /*If the owner of the lock has lower priority, then we
       swap the priorities of the current thread and the thread
       which owns the lock.*/
+    struct thread *current = thread_current ();  
     struct thread *holder = lock->owner;
     struct list_elem *e = &holder->elem;  
-    if (holder->priority < thread_current ()->priority)
+    if (holder->priority < current->priority)
     {
-        holder->priority = thread_current ()->priority;
-        lock->is_donating = true;
+        holder->priority = current->priority;
+        holder->receiver_level = current->receiver_level + 1; 
         /*Checking if the holder of the lock is in the ready_list*/
-       /* if (e->prev->next != e)  
+        if (e->prev->next != e)  
         {   
             struct thread *t = list_entry (e, struct thread, 
                                            elem);
             t->status = THREAD_READY;
             list_insert_ordered (e, struct thread, elem);  
-
-        } */
-       // Need to correct the order list, too. 
+        } 
+        /*We need to remove the element and insert it again, in 
+          order to maintain the ordering in the list. It may seem
+          inefficient,but remove is O(1) and insert_ordered will
+          also be O(1) because now it has the highest priority. */
+        else
+        {
+          list_remove (e);
+          list_insert_ordered (e, struct thread, elem);
+        }    
     }     
     sema_down (&lock->semaphore);
-    lock->holder = thread_current ();
+    lock->holder = current;
 }
 
 /* Tries to acquires LOCK and returns true if successful or false
@@ -250,14 +258,14 @@ lock_release (struct lock *lock)
 {
     ASSERT (lock != NULL);
     ASSERT (lock_held_by_current_thread (lock));
-
-    if (lock->is_donating)
-    {
-        thread_current ()->priority = thread_current ()->old_priority;
-        lock->is_donating = false;
-    }
     lock->holder = NULL;
     sema_up (&lock->semaphore);
+    int old priority = thread_current ()->old_priority;
+    thread_current ()->receiver_level = 0;
+    if (old_priority != -1)
+    {
+      thread_set_priority (old_priority);
+    }    
 }
 
 /* Returns true if the current thread holds LOCK, false
