@@ -75,7 +75,7 @@ static void *alloc_frame (struct thread *, size_t size);
 static void schedule (void);
 void thread_schedule_tail (struct thread *prev);
 static tid_t allocate_tid (void);
-void update_load_avg(int ticks);
+void update_load_avg(void);
 void update_recent_cpu(struct thread *t);
 void update_priority(struct thread *t);
 
@@ -149,6 +149,27 @@ thread_tick (void)
 #endif
     else
         kernel_ticks++;
+
+    if(thread_mlfqs)
+        {
+
+        if (t != idle_thread)
+        {
+            t->recent_cpu = add_fp_int(t->recent_cpu, 1);
+        }
+
+        if (ticks % TIMER_FREQ == 0)
+        {
+            ASSERT(ready_threads >= 0);
+            update_load_avg();
+            thread_foreach(update_recent_cpu, NULL);
+        }
+
+        if (ticks % TIME_SLICE == 0)
+        {
+            thread_foreach(update_priority, NULL);
+        }
+    }
 
     /* Enforce preemption. */
     if (++thread_ticks >= TIME_SLICE)
@@ -385,7 +406,7 @@ thread_set_nice (int nice UNUSED)
     }
     update_priority(thread_current());
     enum intr_level old_level = intr_disable();
-    //method to choose the highest priority thread
+    thread_set_priority(thread_current()->priority);
     intr_set_level(old_level);
 }
 
@@ -395,6 +416,11 @@ void update_priority(struct thread * t) {
   int new_priority = int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR) - div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR);
   t->priority = new_priority < PRI_MIN ? PRI_MIN : new_priority;
 }
+
+/*int get_new_priority(struct thread * t) {
+    int new_priority = int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR) - div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR);
+    return new_priority < PRI_MIN ? PRI_MIN : new_priority;
+}*/
 
 
 /* Returns the current thread's nice value. */
@@ -413,7 +439,7 @@ thread_get_load_avg (void)
 
 
 void 
-update_load_avg(int ticks)
+update_load_avg(void)
 {
     ASSERT(ready_threads >= 0);
 
