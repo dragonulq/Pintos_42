@@ -329,6 +329,7 @@ lock_release (struct lock *lock)
     if (!curr->donations)
     {
       thread_set_priority (old_priority);
+      thread_current ()->old_priority = -1;
     }    
 }
 

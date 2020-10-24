@@ -638,9 +638,9 @@ bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *
 bool compare_priority_donation(const struct list_elem *a, const struct elem *b,
         void *aux) 
 { 
-    const struct thread *t1 = list_entry(a, struct thread, elem);
-    const struct thread *t2 = list_entry(b, struct thread, elem);
-    return t1->priority > t2->priority;
+    const struct donated_priority *t1 = list_entry(a, struct thread, elem);
+    const struct donated_priority *t2 = list_entry(b, struct thread, elem);
+    return t1->value > t2->value;
 }
 
 /*We order the list according to priorities, but if they are equal
