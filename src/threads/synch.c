@@ -287,9 +287,34 @@ lock_release (struct lock *lock)
     if (thread_mlfqs)
     {    
         return;
-    }    
-    int old priority = thread_current ()->old_priority;
-    thread_current ()->donations--;
+    }
+    if (lock->priority_given != -1) {
+        int old priority = thread_current ()->old_priority;
+        struct list *priorities = &thread_current ()->priority_list;
+        struct list_elem *elm;
+
+        elm = list_begin(&priorities);
+        /* If the lock priority is the first one, then the thread changes
+         * its priority to the next one. */
+        if (lock->priority_given == list_entry(elm, int, elem))
+        {
+            list_pop_front(&priorities);
+            thread_current ()->priority = 
+                list_entry(list_begin(&priorities), int, elem);
+        }
+        while (elm != list_end(&priorities))
+        {
+            int priority_elem = list_entry(elm, int, elem)
+            if (priority_elem == lock->priority)
+            {
+                list_remove(elem);
+                break;
+            }
+            elm = list_next(elm)
+        }
+        thread_current ()->donations--;
+        lock->priority_given = -1;
+    }
     if (!thread_current ()->donations)
     {
       thread_set_priority (old_priority);

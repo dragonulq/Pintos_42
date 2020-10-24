@@ -27,7 +27,6 @@ static struct list ready_list;
 /* List of all processes.  Processes are added to this list
    when they are first scheduled and removed when they exit. */
 static struct list all_list;
-/*List for keeping track of the priorites the thread was given*/
 
 /* Idle thread. */
 static struct thread *idle_thread;
@@ -632,6 +631,18 @@ bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *
 
     return t1->wait_time < t2->wait_time;
 }
+
+/* We order the priority_list for each thread desceding according to other
+ * thread's priorities. */
+
+bool compare_priority_donation(const struct list_elem *a, const struct elem *b,
+        void *aux) 
+{ 
+    const struct thread *t1 = list_entry(a, struct thread, elem);
+    const struct thread *t2 = list_entry(b, struct thread, elem);
+    return t1->priority > t2->priority;
+}
+
 /*We order the list according to priorities, but if they are equal
  we also take into account if they are part of a nested donation*/
 static bool
