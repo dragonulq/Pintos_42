@@ -28,7 +28,6 @@ static struct list ready_list;
    when they are first scheduled and removed when they exit. */
 static struct list all_list;
 /*List for keeping track of the priorites the thread was given*/
-static struct list priority_list;
 
 /* Idle thread. */
 static struct thread *idle_thread;
@@ -95,7 +94,6 @@ thread_init (void)
     lock_init (&tid_lock);
     list_init (&ready_list);
     list_init (&all_list);
-    list_init (&priority_list);
     sema_init (&ready_semaphore,1);
 
     /* Set up a thread structure for the running thread. */
@@ -503,9 +501,12 @@ init_thread (struct thread *t, const char *name, int priority)
     t->old_priority = -1;
     t->donations = 0;
     t->magic = THREAD_MAGIC;
+    struct list priorities;
+    list_init (&priorities);
+    t->priorities_list = priorities;
 
     sema_init (&t->sem, 0);  /* Init the semaphore in the DOWN state */
-    sema_init (&t->priority_sem,1);
+    sema_init (&t->priority_sem, 1);
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);
     intr_set_level (old_level);
@@ -639,9 +640,7 @@ compare_priority (const struct list_elem *a, const struct list_elem *b,
 {
     const struct thread *t1 = list_entry (a, struct thread, elem);
     const struct thread *t2 = list_entry (b, struct thread, elem);
-    return t1->priority ==  t2->priority ? 
-           t1->receiver_level > t2->receiver_level :
-           t1->priority > t2->priority;
+    return t1->priority > t2->priority;
 }
 /* Offset of `stack' member within `struct thread'.
    Used by switch.S, which can't figure it out on its own. */

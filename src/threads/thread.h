@@ -97,12 +97,11 @@ struct thread
 
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
-    struct list_elem priority_elem;
     int wait_time;                      /* Waiting time. */
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
-    struct semaphore priority_sem     /*Semaphore for handling the list of
-                                        priorities */
+    struct semaphore priority_sem;     /*Semaphore for handling the list of*/
+    struct list priorities_list;      /*priorities */
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
@@ -111,6 +110,11 @@ struct thread
     /* Owned by thread.c. */
     unsigned magic;                     /* Detects stack overflow. */
 };
+
+struct donated_priority {
+    int value;
+    struct list_elem elm;  
+};  
 
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.

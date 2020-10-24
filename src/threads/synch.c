@@ -178,8 +178,8 @@ lock_init (struct lock *lock)
     ASSERT (lock != NULL);
 
     lock->holder = NULL;
+    lock->priority_given = -1;
     sema_init (&lock->semaphore, 1);
-    lock->is_donating = false;
 }
 
 /* Acquires LOCK, sleeping until it becomes available if
@@ -204,29 +204,38 @@ lock_acquire (struct lock *lock)
     {     
         struct thread *holder = lock->owner;
         struct list_elem *e = &holder->elem;  
+        sema_down (&holder->priority_sem);
         if (!holder->donations)
         {
-            holder->old_priority = holder->priority;//race condition
-            holder->priority = current->priority;
-        }    
+            holder->old_priority = holder->priority;
+        }        
+        holder->priority = current->priority;
+        struct donated_priority *donated = 
+                    malloc(sizeof (struct donated_priority));
+        if (donated == NULL)
+        {
+            fprintf (stderr, "Program failed due to memory allocation!\n");
+            exit (EXIT_FAILURE);
+        }
+        donated->value = current->priority;                     
+        list_insert_ordered (&holder->priorities_list, &donated->elm,
+                             compare_priority_donation, NULL);
         holder->donations++;
+        sema_up (&holder->priority_sem);
         /*Checking if the holder of the lock is in the ready_list.
           Also, if the owner is the initial thread, there is a chance
           it wasn't at all in the ready list.*/
+        sema_down (&ready_semaphore);  
         if (e->prev == NULL)
         {
-          sema_down (&ready_semaphore);  
-          list_insert_ordered (e, struct thread, elem);
-          sema_up (&ready_semaphore);
+          list_insert_ordered (&ready_list, e, compare_priority, NULL);
         }    
         else if (e->prev->next != e)  
         {   
             struct thread *t = list_entry (e, struct thread, 
                                            elem);
             t->status = THREAD_READY;
-            sema_down (&ready_semaphore);
-            list_insert_ordered (e, struct thread, elem);
-            sema_up (&ready_semaphore);  
+            list_insert_ordered (&ready_list, e, compare_priority, NULL); 
         } 
         /*We need to remove the element and insert it again, in 
           order to maintain the ordering in the list. It may seem
@@ -234,11 +243,10 @@ lock_acquire (struct lock *lock)
           also be O(1) because now it has the highest priority. */
         else
         {
-          sema_down (&ready_semaphore);  
           list_remove (e);
-          list_insert_ordered (e, struct thread, elem);
-          sema_up (&ready_semaphore);
+          list_insert_ordered (&ready_list, e, compare_priority, NULL); 
         }    
+        sema_up (&ready_semaphore);
     }     
     sema_down (&lock->semaphore);
     lock->holder = current;
