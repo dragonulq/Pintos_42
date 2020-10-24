@@ -91,18 +91,18 @@ struct thread
     uint8_t *stack;                     /* Saved stack pointer. */
     int priority;                       /* Priority. */
     /*Priority before donation. Is -1 when the thread is not in a donation.*/
-    int old_priority;         
+    int old_priority;
+    int donations;                /*Number of donations in which it takes part*/
     struct list_elem allelem;           /* List element for all threads list. */
 
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
-
+    struct list_elem priority_elem;
     int wait_time;                      /* Waiting time. */
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
-    int receiver_level;                 /* The nested donation level of thread. */
-
-
+    struct semaphore priority_sem     /*Semaphore for handling the list of
+                                        priorities */
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
@@ -116,6 +116,7 @@ struct thread
    If true, use multi-level feedback queue scheduler.
    Controlled by kernel command-line option "mlfqs". */
 extern bool thread_mlfqs;
+extern struct semaphore ready_semaphore;
 
 void thread_init (void);
 void thread_start (void);

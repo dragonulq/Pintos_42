@@ -200,19 +200,33 @@ lock_acquire (struct lock *lock)
       swap the priorities of the current thread and the thread
       which owns the lock.*/
     struct thread *current = thread_current ();  
-    struct thread *holder = lock->owner;
-    struct list_elem *e = &holder->elem;  
-    if (holder->priority < current->priority)
-    {
-        holder->priority = current->priority;
-        holder->receiver_level = current->receiver_level + 1; 
-        /*Checking if the holder of the lock is in the ready_list*/
-        if (e->prev->next != e)  
+    if (!thread_mlfqs && holder->priority < current->priority)
+    {     
+        struct thread *holder = lock->owner;
+        struct list_elem *e = &holder->elem;  
+        if (!holder->donations)
+        {
+            holder->old_priority = holder->priority;//race condition
+            holder->priority = current->priority;
+        }    
+        holder->donations++;
+        /*Checking if the holder of the lock is in the ready_list.
+          Also, if the owner is the initial thread, there is a chance
+          it wasn't at all in the ready list.*/
+        if (e->prev == NULL)
+        {
+          sema_down (&ready_semaphore);  
+          list_insert_ordered (e, struct thread, elem);
+          sema_up (&ready_semaphore);
+        }    
+        else if (e->prev->next != e)  
         {   
             struct thread *t = list_entry (e, struct thread, 
                                            elem);
             t->status = THREAD_READY;
-            list_insert_ordered (e, struct thread, elem);  
+            sema_down (&ready_semaphore);
+            list_insert_ordered (e, struct thread, elem);
+            sema_up (&ready_semaphore);  
         } 
         /*We need to remove the element and insert it again, in 
           order to maintain the ordering in the list. It may seem
@@ -220,8 +234,10 @@ lock_acquire (struct lock *lock)
           also be O(1) because now it has the highest priority. */
         else
         {
+          sema_down (&ready_semaphore);  
           list_remove (e);
           list_insert_ordered (e, struct thread, elem);
+          sema_up (&ready_semaphore);
         }    
     }     
     sema_down (&lock->semaphore);
@@ -260,9 +276,13 @@ lock_release (struct lock *lock)
     ASSERT (lock_held_by_current_thread (lock));
     lock->holder = NULL;
     sema_up (&lock->semaphore);
+    if (thread_mlfqs)
+    {    
+        return;
+    }    
     int old priority = thread_current ()->old_priority;
-    thread_current ()->receiver_level = 0;
-    if (old_priority != -1)
+    thread_current ()->donations--;
+    if (!thread_current ()->donations)
     {
       thread_set_priority (old_priority);
     }    

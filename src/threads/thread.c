@@ -27,6 +27,8 @@ static struct list ready_list;
 /* List of all processes.  Processes are added to this list
    when they are first scheduled and removed when they exit. */
 static struct list all_list;
+/*List for keeping track of the priorites the thread was given*/
+static struct list priority_list;
 
 /* Idle thread. */
 static struct thread *idle_thread;
@@ -93,6 +95,8 @@ thread_init (void)
     lock_init (&tid_lock);
     list_init (&ready_list);
     list_init (&all_list);
+    list_init (&priority_list);
+    sema_init (&ready_semaphore,1);
 
     /* Set up a thread structure for the running thread. */
     initial_thread = running_thread ();
@@ -325,7 +329,9 @@ thread_yield (void)
 
     old_level = intr_disable ();
     if (cur != idle_thread)
+        //priority_over_peers = false;
         list_insert_ordered (&ready_list, &cur->elem, compare_priority, NULL);
+        //priority_over_peers = true;
     cur->status = THREAD_READY;
     schedule ();
     intr_set_level (old_level);
@@ -495,10 +501,11 @@ init_thread (struct thread *t, const char *name, int priority)
     t->stack = (uint8_t *) t + PGSIZE;
     t->priority = priority;
     t->old_priority = -1;
+    t->donations = 0;
     t->magic = THREAD_MAGIC;
 
-    sema_init(&t->sem, 0);  /* Init the semaphore in the DOWN state */
-
+    sema_init (&t->sem, 0);  /* Init the semaphore in the DOWN state */
+    sema_init (&t->priority_sem,1);
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);
     intr_set_level (old_level);

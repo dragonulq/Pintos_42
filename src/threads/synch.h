@@ -22,6 +22,8 @@ struct lock
 {
     struct thread *holder;      /* Thread holding lock (for debugging). */
     struct semaphore semaphore; /* Binary semaphore controlling access. */
+    int priority_before_donation;
+    int priority_given;
 };
 
 void lock_init (struct lock *);
