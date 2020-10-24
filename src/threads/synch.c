@@ -217,7 +217,8 @@ lock_acquire (struct lock *lock)
             fprintf (stderr, "Program failed due to memory allocation!\n");
             exit (EXIT_FAILURE);
         }
-        donated->value = current->priority;                     
+        donated->value = current->priority;
+        lock->priority_given = donated->value;                     
         list_insert_ordered (&holder->priorities_list, &donated->elm,
                              compare_priority_donation, NULL);
         holder->donations++;
@@ -284,38 +285,48 @@ lock_release (struct lock *lock)
     ASSERT (lock_held_by_current_thread (lock));
     lock->holder = NULL;
     sema_up (&lock->semaphore);
-    if (thread_mlfqs)
+    if (thread_mlfqs || lock->priority_given == -1)
     {    
         return;
     }
-    if (lock->priority_given != -1) {
-        int old priority = thread_current ()->old_priority;
-        struct list *priorities = &thread_current ()->priority_list;
-        struct list_elem *elm;
-
-        elm = list_begin(&priorities);
-        /* If the lock priority is the first one, then the thread changes
-         * its priority to the next one. */
-        if (lock->priority_given == list_entry(elm, int, elem))
-        {
-            list_pop_front(&priorities);
-            thread_current ()->priority = 
-                list_entry(list_begin(&priorities), int, elem);
-        }
+    struct thread *curr = thread_current ();
+    int old priority = curr->old_priority;
+    struct list *priorities = &curr->priorities_list;
+    struct list_elem *elm;
+    
+    sema_down (&curr->priority_sem);
+    elm = list_begin (priorities);
+    /* If the lock priority is the first one, then the thread changes
+     * its priority to the next one. */
+    if (lock->priority_given == 
+        list_entry(elm, donated_priority, donate_elem)->value)
+    {
+        list_pop_front (priorities);
+        int priority_after_release = 
+        list_entry(list_begin(priorities), donated_priority, 
+                  donate_elem)->value;
+        thread_set_priority (priority_after_release);          
+    }
+    else
+    {
         while (elm != list_end(&priorities))
         {
-            int priority_elem = list_entry(elm, int, elem)
-            if (priority_elem == lock->priority)
+            int priority_val = 
+                         list_entry(elm, donated_priority, donate_elem)->value;
+            if (priority_val == lock->priority_given)
             {
                 list_remove(elem);
                 break;
             }
-            elm = list_next(elm)
+            elm = list_next(elm);
         }
-        thread_current ()->donations--;
-        lock->priority_given = -1;
-    }
-    if (!thread_current ()->donations)
+        
+    }        
+    sema_up (&curr->priority_sem);
+    curr->donations--;
+    lock->priority_given = -1;
+    
+    if (!curr->donations)
     {
       thread_set_priority (old_priority);
     }    
