@@ -70,8 +70,14 @@ static void *alloc_frame (struct thread *, size_t size);
 static void schedule (void);
 void thread_schedule_tail (struct thread *prev);
 static tid_t allocate_tid (void);
-static bool compare_helper(const struct list_elem *a, const struct list_elem *b,
+bool compare_helper (const struct list_elem *a, const struct list_elem *b,
                            void *aux); 
+static bool compare_priority (const struct list_elem *a, const struct list_elem *b,
+                             void *aux); 
+
+bool compare_priority_donation (const struct list_elem *a, 
+                                const struct list_elem *b, void *aux);
+
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
    general and it is possible in this case only because loader.S
@@ -635,11 +641,13 @@ bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *
 /* We order the priority_list for each thread desceding according to other
  * thread's priorities. */
 
-bool compare_priority_donation(const struct list_elem *a, const struct elem *b,
-        void *aux) 
+bool compare_priority_donation(const struct list_elem *a, 
+                               const struct list_elem *b, void *aux) 
 { 
-    const struct donated_priority *t1 = list_entry(a, struct thread, elem);
-    const struct donated_priority *t2 = list_entry(b, struct thread, elem);
+    const struct donated_priority *t1 = list_entry(a, struct donated_priority, 
+                                                   elem);
+    const struct donated_priority *t2 = list_entry(b, struct donated_priority, 
+                                                   elem);
     return t1->value > t2->value;
 }
 

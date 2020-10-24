@@ -113,7 +113,7 @@ struct thread
 
 struct donated_priority {
     int value;
-    struct list_elem donate_elem;  
+    struct list_elem elem;  
 };  
 
 /* If false (default), use round-robin scheduler.

@@ -29,6 +29,7 @@
 #include "threads/synch.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "threads/interrupt.h"
 #include "threads/thread.h"
 
@@ -200,9 +201,9 @@ lock_acquire (struct lock *lock)
       swap the priorities of the current thread and the thread
       which owns the lock.*/
     struct thread *current = thread_current ();  
+    struct thread *holder = lock->holder;
     if (!thread_mlfqs && holder->priority < current->priority)
     {     
-        struct thread *holder = lock->owner;
         struct list_elem *e = &holder->elem;  
         sema_down (&holder->priority_sem);
         if (!holder->donations)
@@ -214,12 +215,12 @@ lock_acquire (struct lock *lock)
                     malloc(sizeof (struct donated_priority));
         if (donated == NULL)
         {
-            fprintf (stderr, "Program failed due to memory allocation!\n");
+            perror ("Program failed due to memory allocation!\n");
             exit (EXIT_FAILURE);
         }
         donated->value = current->priority;
         lock->priority_given = donated->value;                     
-        list_insert_ordered (&holder->priorities_list, &donated->elm,
+        list_insert_ordered (&holder->priorities_list, &donated->donate_elem,
                              compare_priority_donation, NULL);
         holder->donations++;
         sema_up (&holder->priority_sem);
@@ -299,12 +300,12 @@ lock_release (struct lock *lock)
     /* If the lock priority is the first one, then the thread changes
      * its priority to the next one. */
     if (lock->priority_given == 
-        list_entry(elm, donated_priority, donate_elem)->value)
+        list_entry(elm, donated_priority, elem)->value)
     {
         list_pop_front (priorities);
         int priority_after_release = 
         list_entry(list_begin(priorities), donated_priority, 
-                  donate_elem)->value;
+                  elem)->value;
         thread_set_priority (priority_after_release);          
     }
     else
@@ -312,7 +313,7 @@ lock_release (struct lock *lock)
         while (elm != list_end(&priorities))
         {
             int priority_val = 
-                         list_entry(elm, donated_priority, donate_elem)->value;
+                         list_entry(elm, donated_priority, elem)->value;
             if (priority_val == lock->priority_given)
             {
                 list_remove(elem);
