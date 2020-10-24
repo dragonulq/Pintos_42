@@ -136,7 +136,7 @@ threads_ready (void)
 /* Called by the timer interrupt handler at each timer tick.
    Thus, this function runs in an external interrupt context. */
 void
-thread_tick (void)
+thread_tick (int ticks)
 {
     struct thread *t = thread_current ();
 
@@ -439,7 +439,7 @@ thread_get_load_avg (void)
 
 
 void 
-update_load_avg(void)
+update_load_avg()
 {
     ASSERT(ready_threads >= 0);
 
@@ -554,14 +554,33 @@ init_thread (struct thread *t, const char *name, int priority)
     t->status = THREAD_BLOCKED;
     strlcpy (t->name, name, sizeof t->name);
     t->stack = (uint8_t *) t + PGSIZE;
-    t->priority = priority;
     t->magic = THREAD_MAGIC;
 
     sema_init(&t->sem, 0);  /* Init the semaphore in the DOWN state */
 
+    if(thread_mlfqs) 
+    {
+        if(t == initial_thread) 
+        {
+            t->nice = 0;
+            t->recent_cpu = 0;
+        } else 
+        {
+            struct thread *parent = thread_current();
+            t->nice = parent->nice;
+            t->recent_cpu = parent->recent_cpu;
+        }
+        update_priority(t);
+    } else
+    {
+        t->priority = priority;
+    }
+
+    
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);
     intr_set_level (old_level);
+
 
 }
 

@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include "threads/synch.h"
 #include "threads/fixed_point.h"
-
+#include "devices/timer.h"
 
 /* States in a thread's life cycle. */
 enum thread_status
@@ -126,7 +126,7 @@ void thread_init (void);
 void thread_start (void);
 size_t threads_ready(void);
 
-void thread_tick (void);
+void thread_tick (int ticks);
 void thread_print_stats (void);
 
 typedef void thread_func (void *aux);
@@ -159,7 +159,7 @@ int thread_get_load_avg (void);
    from the smallest tot the largest waiting time. */
 bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux);
 
-void update_load_avg(int ticks);
+void update_load_avg(void);
 void update_recent_cpu(struct thread *t);
 void update_priority(struct thread *t);
 
