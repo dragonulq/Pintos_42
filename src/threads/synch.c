@@ -29,6 +29,7 @@
 #include "threads/synch.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "threads/interrupt.h"
 #include "threads/thread.h"
 
@@ -178,6 +179,7 @@ lock_init (struct lock *lock)
     ASSERT (lock != NULL);
 
     lock->holder = NULL;
+    lock->priority_given = -1;
     sema_init (&lock->semaphore, 1);
 }
 
@@ -195,9 +197,61 @@ lock_acquire (struct lock *lock)
     ASSERT (lock != NULL);
     ASSERT (!intr_context ());
     ASSERT (!lock_held_by_current_thread (lock));
-
+    /*If the owner of the lock has lower priority, then we
+      swap the priorities of the current thread and the thread
+      which owns the lock.*/
+    struct thread *current = thread_current ();  
+    struct thread *holder = lock->holder;
+    if (!thread_mlfqs && holder != NULL && holder->priority < current->priority)
+    {     
+        struct list_elem *e = &holder->elem;  
+        sema_down (&holder->priority_sem);
+        if (!holder->donations)
+        {
+            holder->old_priority = holder->priority;
+        }        
+        holder->priority = current->priority;
+        struct donated_priority *donated = 
+                    malloc (sizeof (struct donated_priority));
+       /* if (donated == NULL)
+        {
+            perror ("Program failed due to memory allocation!\n");
+            exit (-1);
+        }*/
+        donated->value = current->priority;
+        lock->priority_given = donated->value;                     
+        list_insert_ordered (&holder->priorities_list, &donated->elem,
+                             compare_priority_donation, NULL);
+        holder->donations++;
+        sema_up (&holder->priority_sem);
+        /*Checking if the holder of the lock is in the ready_list.
+          Also, if the owner is the initial thread, there is a chance
+          it wasn't at all in the ready list.*/
+        sema_down (&ready_semaphore);  
+        if (e->prev == NULL)
+        {
+          list_insert_ordered (&ready_list, e, compare_priority, NULL);
+        }    
+        else if (e->prev->next != e)  
+        {   
+            struct thread *t = list_entry (e, struct thread, 
+                                           elem);
+            t->status = THREAD_READY;
+            list_insert_ordered (&ready_list, e, compare_priority, NULL); 
+        } 
+        /*We need to remove the element and insert it again, in 
+          order to maintain the ordering in the list. It may seem
+          inefficient,but remove is O(1) and insert_ordered will
+          also be O(1) because now it has the highest priority. */
+        else
+        {
+          list_remove (e);
+          list_insert_ordered (&ready_list, e, compare_priority, NULL); 
+        }    
+        sema_up (&ready_semaphore);
+    }     
     sema_down (&lock->semaphore);
-    lock->holder = thread_current ();
+    lock->holder = current;
 }
 
 /* Tries to acquires LOCK and returns true if successful or false
@@ -230,9 +284,57 @@ lock_release (struct lock *lock)
 {
     ASSERT (lock != NULL);
     ASSERT (lock_held_by_current_thread (lock));
-
     lock->holder = NULL;
     sema_up (&lock->semaphore);
+    if (thread_mlfqs || lock->priority_given == -1)
+    {    
+        return;
+    }
+    struct thread *curr = thread_current ();
+    int old_priority = curr->old_priority;
+    struct list *priorities = &curr->priorities_list;
+    struct list_elem *elm;
+    
+    sema_down (&curr->priority_sem);
+    elm = list_begin (priorities);
+    /* If the lock priority is the first one, then the thread changes
+     * its priority to the next one. */
+    if (lock->priority_given == 
+        list_entry (elm, struct donated_priority, elem)->value)
+    {
+        struct list_elem *removed_elem = list_pop_front (priorities);
+        free (list_entry (removed_elem, struct donated_priority, elem));
+        int priority_after_release = 
+        list_entry (list_begin (priorities), struct donated_priority, 
+                  elem)->value;
+        thread_set_priority (priority_after_release);          
+    }
+    else
+    {
+        while (elm != list_end (priorities))
+        {
+            int priority_val = 
+                         list_entry (elm, struct donated_priority, elem)->value;
+            if (priority_val == lock->priority_given)
+            {
+                struct list_elem *removed_elem = list_remove (elm);
+                free (list_entry (removed_elem, struct donated_priority, elem));
+
+                break;
+            }
+            elm = list_next (elm);
+        }
+        
+    }        
+    sema_up (&curr->priority_sem);
+    curr->donations--;
+    lock->priority_given = -1;
+    
+    if (!curr->donations)
+    {
+      thread_set_priority (old_priority);
+      thread_current ()->old_priority = -1;
+    }    
 }
 
 /* Returns true if the current thread holds LOCK, false

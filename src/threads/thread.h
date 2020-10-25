@@ -96,17 +96,21 @@ struct thread
     char name[16];                      /* Name (for debugging purposes). */
     uint8_t *stack;                     /* Saved stack pointer. */
     int priority;                       /* Priority. */
+    /*Priority before donation. Is -1 when the thread is not in a donation.*/
+    int old_priority;
+    int donations;                /*Number of donations in which it takes part*/
     struct list_elem allelem;           /* List element for all threads list. */
 
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
-
     int wait_time;                      /* Waiting time. */
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
 
     fixed_point recent_cpu;
     int nice;
+    struct semaphore priority_sem;     /*Semaphore for handling the list of*/
+    struct list priorities_list;      /*priorities */
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
@@ -117,10 +121,17 @@ struct thread
     unsigned magic;                     /* Detects stack overflow. */
 };
 
+struct donated_priority {
+    int value;
+    struct list_elem elem;  
+};  
+
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.
    Controlled by kernel command-line option "mlfqs". */
 extern bool thread_mlfqs;
+extern struct semaphore ready_semaphore;
+extern struct list ready_list;
 
 void thread_init (void);
 void thread_start (void);
@@ -157,10 +168,14 @@ int thread_get_load_avg (void);
 
 /* Helps comparing the threads by their waiting time. They are ordered
    from the smallest tot the largest waiting time. */
-bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux);
 
+bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux);
 void update_load_avg(void);
 void update_recent_cpu(struct thread *t);
 void update_priority(struct thread *t);
-
+bool compare_priority_donation (const struct list_elem *a,
+                                const struct list_elem *b, void *aux);
+bool compare_priority (const struct list_elem *a,
+                       const struct list_elem *b, void *aux);
 #endif /* threads/thread.h */
+
