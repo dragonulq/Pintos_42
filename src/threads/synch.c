@@ -212,7 +212,7 @@ lock_acquire (struct lock *lock)
         }        
         holder->priority = current->priority;
         struct donated_priority *donated = 
-                    malloc(sizeof (struct donated_priority));
+                    malloc (sizeof (struct donated_priority));
        /* if (donated == NULL)
         {
             perror ("Program failed due to memory allocation!\n");
@@ -300,9 +300,10 @@ lock_release (struct lock *lock)
     /* If the lock priority is the first one, then the thread changes
      * its priority to the next one. */
     if (lock->priority_given == 
-        list_entry(elm, struct donated_priority, elem)->value)
+        list_entry (elm, struct donated_priority, elem)->value)
     {
-        list_pop_front (priorities);
+        struct list_elem *removed_elem = list_pop_front (priorities);
+        free (list_entry (removed_elem, struct donated_priority, elem));
         int priority_after_release = 
         list_entry (list_begin (priorities), struct donated_priority, 
                   elem)->value;
@@ -316,7 +317,9 @@ lock_release (struct lock *lock)
                          list_entry (elm, struct donated_priority, elem)->value;
             if (priority_val == lock->priority_given)
             {
-                list_remove (elm);
+                struct list_elem *removed_elem = list_remove (elm);
+                free (list_entry (removed_elem, struct donated_priority, elem));
+
                 break;
             }
             elm = list_next (elm);
