@@ -22,7 +22,7 @@
 
 /* List of processes in THREAD_READY state, that is, processes
    that are ready to run but not actually running. */
-static struct list ready_list;
+struct list ready_list;
 
 /* List of all processes.  Processes are added to this list
    when they are first scheduled and removed when they exit. */
@@ -44,6 +44,9 @@ struct kernel_thread_frame
     thread_func *function;      /* Function to call. */
     void *aux;                  /* Auxiliary data for function. */
 };
+
+/*Semaphore used for accessing the list of ready threads*/
+struct semaphore ready_semaphore;
 
 /* Statistics. */
 static long long idle_ticks;    /* # of timer ticks spent idle. */
@@ -72,8 +75,8 @@ void thread_schedule_tail (struct thread *prev);
 static tid_t allocate_tid (void);
 bool compare_helper (const struct list_elem *a, const struct list_elem *b,
                            void *aux); 
-static bool compare_priority (const struct list_elem *a, const struct list_elem *b,
-                             void *aux); 
+bool compare_priority (const struct list_elem *a, const struct list_elem *b,
+                       void *aux); 
 
 bool compare_priority_donation (const struct list_elem *a, 
                                 const struct list_elem *b, void *aux);
@@ -644,16 +647,16 @@ bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *
 bool compare_priority_donation(const struct list_elem *a, 
                                const struct list_elem *b, void *aux) 
 { 
-    const struct donated_priority *t1 = list_entry(a, struct donated_priority, 
+    const struct donated_priority *t1 = list_entry (a, struct donated_priority, 
                                                    elem);
-    const struct donated_priority *t2 = list_entry(b, struct donated_priority, 
+    const struct donated_priority *t2 = list_entry (b, struct donated_priority, 
                                                    elem);
     return t1->value > t2->value;
 }
 
 /*We order the list according to priorities, but if they are equal
  we also take into account if they are part of a nested donation*/
-static bool
+bool
 compare_priority (const struct list_elem *a, const struct list_elem *b, 
                   void *aux)
 {

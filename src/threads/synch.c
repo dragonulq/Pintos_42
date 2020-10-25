@@ -213,14 +213,14 @@ lock_acquire (struct lock *lock)
         holder->priority = current->priority;
         struct donated_priority *donated = 
                     malloc(sizeof (struct donated_priority));
-        if (donated == NULL)
+       /* if (donated == NULL)
         {
             perror ("Program failed due to memory allocation!\n");
-            exit (EXIT_FAILURE);
-        }
+            exit (-1);
+        }*/
         donated->value = current->priority;
         lock->priority_given = donated->value;                     
-        list_insert_ordered (&holder->priorities_list, &donated->donate_elem,
+        list_insert_ordered (&holder->priorities_list, &donated->elem,
                              compare_priority_donation, NULL);
         holder->donations++;
         sema_up (&holder->priority_sem);
@@ -291,7 +291,7 @@ lock_release (struct lock *lock)
         return;
     }
     struct thread *curr = thread_current ();
-    int old priority = curr->old_priority;
+    int old_priority = curr->old_priority;
     struct list *priorities = &curr->priorities_list;
     struct list_elem *elm;
     
@@ -300,26 +300,26 @@ lock_release (struct lock *lock)
     /* If the lock priority is the first one, then the thread changes
      * its priority to the next one. */
     if (lock->priority_given == 
-        list_entry(elm, donated_priority, elem)->value)
+        list_entry(elm, struct donated_priority, elem)->value)
     {
         list_pop_front (priorities);
         int priority_after_release = 
-        list_entry(list_begin(priorities), donated_priority, 
+        list_entry (list_begin (priorities), struct donated_priority, 
                   elem)->value;
         thread_set_priority (priority_after_release);          
     }
     else
     {
-        while (elm != list_end(&priorities))
+        while (elm != list_end (priorities))
         {
             int priority_val = 
-                         list_entry(elm, donated_priority, elem)->value;
+                         list_entry (elm, struct donated_priority, elem)->value;
             if (priority_val == lock->priority_given)
             {
-                list_remove(elem);
+                list_remove (elm);
                 break;
             }
-            elm = list_next(elm);
+            elm = list_next (elm);
         }
         
     }        

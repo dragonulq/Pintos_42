@@ -121,6 +121,7 @@ struct donated_priority {
    Controlled by kernel command-line option "mlfqs". */
 extern bool thread_mlfqs;
 extern struct semaphore ready_semaphore;
+extern struct list ready_list;
 
 void thread_init (void);
 void thread_start (void);
@@ -157,6 +158,10 @@ int thread_get_load_avg (void);
 
 /* Helps comparing the threads by their waiting time. They are ordered
    from the smallest tot the largest waiting time. */
-bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux);
-
+bool compare_helper (const struct list_elem *a, const struct list_elem *b, 
+                     void *aux);
+bool compare_priority_donation (const struct list_elem *a,
+                                const struct list_elem *b, void *aux);
+bool compare_priority (const struct list_elem *a,
+                       const struct list_elem *b, void *aux);
 #endif /* threads/thread.h */
