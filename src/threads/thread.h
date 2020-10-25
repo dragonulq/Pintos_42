@@ -90,18 +90,18 @@ struct thread
     char name[16];                      /* Name (for debugging purposes). */
     uint8_t *stack;                     /* Saved stack pointer. */
     int priority;                       /* Priority. */
-    int old_priority;                   /* Priority before donation. */
+    /*Priority before donation. Is -1 when the thread is not in a donation.*/
+    int old_priority;
+    int donations;                /*Number of donations in which it takes part*/
     struct list_elem allelem;           /* List element for all threads list. */
 
     /* Shared between thread.c and synch.c. */
     struct list_elem elem;              /* List element. */
-
     int wait_time;                      /* Waiting time. */
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
-    int receiver_level;                 /* The nested donation level of thread. */
-
-
+    struct semaphore priority_sem;     /*Semaphore for handling the list of*/
+    struct list priorities_list;      /*priorities */
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
@@ -111,10 +111,17 @@ struct thread
     unsigned magic;                     /* Detects stack overflow. */
 };
 
+struct donated_priority {
+    int value;
+    struct list_elem elem;  
+};  
+
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.
    Controlled by kernel command-line option "mlfqs". */
 extern bool thread_mlfqs;
+extern struct semaphore ready_semaphore;
+extern struct list ready_list;
 
 void thread_init (void);
 void thread_start (void);
@@ -137,8 +144,8 @@ void thread_exit (void) NO_RETURN;
                         void thread_yield (void);
 
 /* Performs some operation on thread t, given auxiliary data AUX. */
-typedef void thread_action_func (struct thread *t, void *aux);
-void thread_foreach (thread_action_func *, void *);
+                        typedef void thread_action_func (struct thread *t, void *aux);
+        void thread_foreach (thread_action_func *, void *);
 
 int thread_get_priority (void);
 void thread_set_priority (int);
@@ -151,6 +158,10 @@ int thread_get_load_avg (void);
 
 /* Helps comparing the threads by their waiting time. They are ordered
    from the smallest tot the largest waiting time. */
-bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux);
-
+bool compare_helper (const struct list_elem *a, const struct list_elem *b, 
+                     void *aux);
+bool compare_priority_donation (const struct list_elem *a,
+                                const struct list_elem *b, void *aux);
+bool compare_priority (const struct list_elem *a,
+                       const struct list_elem *b, void *aux);
 #endif /* threads/thread.h */

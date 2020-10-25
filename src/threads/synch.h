@@ -22,7 +22,8 @@ struct lock
 {
     struct thread *holder;      /* Thread holding lock (for debugging). */
     struct semaphore semaphore; /* Binary semaphore controlling access. */
-    bool is_donating;            /* True if lock is used for donation. */
+    int priority_given;         /*Initialised to -1 if the lock did not*/
+                                /*cause a donation*/
 };
 
 void lock_init (struct lock *);
