@@ -202,7 +202,7 @@ lock_acquire (struct lock *lock)
       which owns the lock.*/
     struct thread *current = thread_current ();  
     struct thread *holder = lock->holder;
-    if (!thread_mlfqs && holder->priority < current->priority)
+    if (!thread_mlfqs && holder != NULL && holder->priority < current->priority)
     {     
         struct list_elem *e = &holder->elem;  
         sema_down (&holder->priority_sem);
