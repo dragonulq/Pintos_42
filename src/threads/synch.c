@@ -222,7 +222,7 @@ lock_acquire (struct lock *lock)
         }        
         holder->priority = current->priority;
         struct donated_priority *donated = 
-         (struct donated_priority*) malloc (sizeof (struct donated_priority));
+        (struct donated_priority*) calloc (1, sizeof (struct donated_priority));
         /*if (donated == NULL)
         {
             perror ("Program failed due to memory allocation!\n");
@@ -301,11 +301,11 @@ lock_release (struct lock *lock)
         return;
     }
     struct thread *curr = thread_current ();
-    int old_priority = curr->old_priority;
     struct list *priorities = &curr->priorities_list;
     struct list_elem *elm;
     
     sema_down (&curr->priority_sem);
+    int old_priority = curr->old_priority;
     elm = list_begin (priorities);
     /* If the lock priority is the first one, then the thread changes
      * its priority to the next one. */
@@ -314,10 +314,14 @@ lock_release (struct lock *lock)
     {
         struct list_elem *removed_elem = list_pop_front (priorities);
         free (list_entry (removed_elem, struct donated_priority, elem));
-        int priority_after_release = 
-        list_entry (list_begin (priorities), struct donated_priority, 
-                  elem)->value;
-        thread_set_priority (priority_after_release);          
+        if (curr->donations > 1)
+        {
+            int priority_after_release = 
+            list_entry (list_begin (priorities), struct donated_priority, 
+                      elem)->value;
+            thread_set_priority (priority_after_release);          
+        }
+            
     }
     else
     {
@@ -336,15 +340,19 @@ lock_release (struct lock *lock)
         }
         
     }        
-    sema_up (&curr->priority_sem);
     curr->donations--;
     lock->priority_given = -1;
     
     if (!curr->donations)
-    {
-      thread_set_priority (old_priority);
-      thread_current ()->old_priority = -1;
+    {  
+        thread_current ()->old_priority = -1;
+        enum intr_level old_level = intr_disable ();
+        sema_up (&curr->priority_sem);
+        thread_set_priority (old_priority);
+        intr_set_level (old_level);
+        return;
     }    
+    sema_up (&curr->priority_sem);
 }
 
 /* Returns true if the current thread holds LOCK, false

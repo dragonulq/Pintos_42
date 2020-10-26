@@ -228,7 +228,7 @@ thread_create (const char *name, int priority,
     thread_unblock (t);
     struct thread *curr = thread_current ();
     struct list_elem *front = list_front (&ready_list);
-    if (list_entry (front, struct thread, elem)->priority > curr->priority)
+    if (list_entry (front, struct thread, elem)->priority >= curr->priority)
     {
       thread_yield ();
     }    
@@ -340,10 +340,16 @@ thread_yield (void)
     ASSERT (!intr_context ());
 
     old_level = intr_disable ();
+    struct list_elem *e = &cur->elem;
     if (cur != idle_thread)
-        //priority_over_peers = false;
-        list_insert_ordered (&ready_list, &cur->elem, compare_priority, NULL);
-        //priority_over_peers = true;
+    {  
+        if (e->prev != NULL && e->prev->next == e)
+        {
+            list_remove (e);    
+        }
+            
+        list_insert_ordered (&ready_list, e, compare_priority, NULL);
+    }    
     cur->status = THREAD_READY;
     schedule ();
     intr_set_level (old_level);
