@@ -29,9 +29,9 @@
 #include "threads/synch.h"
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 #include "threads/interrupt.h"
 #include "threads/thread.h"
+#include "threads/malloc.h"
 
 /* Initializes semaphore SEMA to VALUE.  A semaphore is a
    nonnegative integer along with two atomic operators for
@@ -212,11 +212,11 @@ lock_acquire (struct lock *lock)
         }        
         holder->priority = current->priority;
         struct donated_priority *donated = 
-                    malloc (sizeof (struct donated_priority));
-       /* if (donated == NULL)
+         (struct donated_priority*) malloc (sizeof (struct donated_priority));
+        /*if (donated == NULL)
         {
             perror ("Program failed due to memory allocation!\n");
-            exit (-1);
+            exit (EXIT_FAILURE);
         }*/
         donated->value = current->priority;
         lock->priority_given = donated->value;                     

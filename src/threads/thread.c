@@ -263,9 +263,15 @@ thread_unblock (struct thread *t)
 
     old_level = intr_disable ();
     ASSERT (t->status == THREAD_BLOCKED);
-    //list_push_back (&ready_list, &t->elem);
+    //list_push_back (&ready_list, &t->elem); old implementation
     list_insert_ordered (&ready_list, &t->elem, compare_priority , NULL);
     t->status = THREAD_READY;
+    struct list_elem *front = list_front (&ready_list);
+    struct thread *curr = thread_current ();
+    if (list_entry (front, struct thread, elem)->priority > curr->priority)
+    {
+      thread_yield ();
+    }    
     intr_set_level (old_level);
 }
 
