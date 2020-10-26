@@ -178,8 +178,15 @@ thread_tick (int ticks)
 
         if (ticks % TIME_SLICE == 0)
         {
-            thread_foreach(update_priority, NULL);
+            struct list_elem *e;
+            for (e = list_begin (&ready_list); e != list_end (&ready_list);
+                 e = list_next (e))
+            {
+                update_priority(list_entry(e, struct thread, elem));
+            }
+            list_sort(&ready_list, compare_priority, NULL);
         }
+
     }
 
     /* Enforce preemption. */
@@ -271,7 +278,10 @@ thread_block (void)
 {
     ASSERT (!intr_context ());
     ASSERT (intr_get_level () == INTR_OFF);
-
+    if(thread_current() != idle_thread)
+    {
+        ready_threads--;
+    }
     thread_current ()->status = THREAD_BLOCKED;
     schedule ();
 }
@@ -293,6 +303,14 @@ thread_unblock (struct thread *t)
 
     old_level = intr_disable ();
     ASSERT (t->status == THREAD_BLOCKED);
+    if(thread_mlfqs)
+    {
+        update_priority(t);
+    }
+    if(t != idle_thread)
+    {
+        ready_threads++;
+    }
     //list_push_back (&ready_list, &t->elem);
     list_insert_ordered (&ready_list, &t->elem, compare_priority , NULL);
     t->status = THREAD_READY;
@@ -347,6 +365,7 @@ thread_exit (void)
        and schedule another process.  That process will destroy us
        when it calls thread_schedule_tail(). */
     intr_disable ();
+    ready_threads--;
     list_remove (&thread_current()->allelem);
     thread_current ()->status = THREAD_DYING;
     schedule ();
@@ -363,6 +382,10 @@ thread_yield (void)
 
     ASSERT (!intr_context ());
 
+    if(thread_mlfqs)
+    {
+        update_priority(cur);
+    }
     old_level = intr_disable ();
     if (cur != idle_thread)
         //priority_over_peers = false;
