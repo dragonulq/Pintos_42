@@ -118,6 +118,15 @@ sema_up (struct semaphore *sema)
         thread_unblock (list_entry (list_pop_front (&sema->waiters),
     struct thread, elem));
     sema->value++;
+    if (!list_empty (&ready_list))
+    {
+        struct list_elem *front = list_front (&ready_list);
+        struct thread *curr = thread_current ();
+        if (list_entry (front, struct thread, elem)->priority > curr->priority)
+        {
+            thread_yield ();
+        }    
+    }    
     intr_set_level (old_level);
 }
 
