@@ -78,11 +78,9 @@ static void *alloc_frame (struct thread *, size_t size);
 static void schedule (void);
 void thread_schedule_tail (struct thread *prev);
 static tid_t allocate_tid (void);
-<<<<<<< HEAD
 void update_load_avg(void);
 void update_recent_cpu(struct thread *t);
 void update_priority(struct thread *t);
-=======
 bool compare_helper (const struct list_elem *a, const struct list_elem *b,
                            void *aux); 
 bool compare_priority (const struct list_elem *a, const struct list_elem *b,
@@ -90,7 +88,6 @@ bool compare_priority (const struct list_elem *a, const struct list_elem *b,
 
 bool compare_priority_donation (const struct list_elem *a, 
                                 const struct list_elem *b, void *aux);
->>>>>>> origin/complementary_src
 
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
@@ -615,7 +612,7 @@ init_thread (struct thread *t, const char *name, int priority)
 
     sema_init (&t->sem, 0);  /* Init the semaphore in the DOWN state */
     sema_init (&t->priority_sem, 1);
-    
+
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);
     intr_set_level (old_level);
