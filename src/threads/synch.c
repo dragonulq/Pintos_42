@@ -242,7 +242,7 @@ lock_acquire (struct lock *lock)
             /*Checking if the holder of the lock is in the ready_list.
               Also, if the owner is the initial thread, there is a chance
               it wasn't at all in the ready list.*/
-            sema_down (&ready_semaphore);  
+            //sema_down (&ready_semaphore);  
             if (e->prev == NULL)
             {
               list_insert_ordered (&ready_list, e, compare_priority, NULL);
@@ -263,7 +263,7 @@ lock_acquire (struct lock *lock)
               list_remove (e);
               list_insert_ordered (&ready_list, e, compare_priority, NULL); 
             }    
-            sema_up (&ready_semaphore);
+            //sema_up (&ready_semaphore);
 
         } 
         intr_set_level (old_level);     
