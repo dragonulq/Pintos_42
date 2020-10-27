@@ -85,6 +85,8 @@ typedef int tid_t;
 struct thread
 {
     /* Owned by thread.c. */
+    struct semaphore priority_sem;     /*Semaphore for handling the list of*/
+    struct list priorities_list;      /*priorities */
     tid_t tid;                          /* Thread identifier. */
     enum thread_status status;          /* Thread state. */
     char name[16];                      /* Name (for debugging purposes). */
@@ -100,8 +102,6 @@ struct thread
     int wait_time;                      /* Waiting time. */
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
-    struct semaphore priority_sem;     /*Semaphore for handling the list of*/
-    struct list priorities_list;      /*priorities */
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
