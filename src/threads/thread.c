@@ -464,7 +464,8 @@ thread_set_nice (int nice UNUSED)
 
 
 void update_priority(struct thread * t) {
-  int new_priority = int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR) - div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR);
+  int new_priority = round_to_nearest_int(sub_fp_fp(int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR),
+                                                    div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR)));
   t->priority = new_priority < PRI_MIN ? PRI_MIN : new_priority;
 }
 
@@ -500,7 +501,7 @@ update_load_avg()
                );
 
      /* Update the recent_cpu value of every thread. */
-     thread_foreach(update_recent_cpu, NULL);
+     //thread_foreach(update_recent_cpu, NULL);
 }
 
 
@@ -508,7 +509,7 @@ update_load_avg()
 int
 thread_get_recent_cpu (void)
 {
-    return round_to_nearest_int(mul_fp_int(thread_current()->recent_cpu, 100));
+    return round_to_nearest_int(thread_current()->recent_cpu) * 100;
 }
 
 void
