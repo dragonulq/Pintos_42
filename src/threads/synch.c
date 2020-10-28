@@ -189,8 +189,8 @@ lock_init (struct lock *lock)
     ASSERT (lock != NULL);
 
     lock->holder = NULL;
-    lock->priority_given = -1;
     sema_init (&lock->semaphore, 1);
+    list_init (&lock->priorities_given);
 }
 
 /* Acquires LOCK, sleeping until it becomes available if
@@ -234,7 +234,9 @@ lock_acquire (struct lock *lock)
             struct donated_priority donated;
             init_donated_priority (&donated);
             donated.value = current->priority;
-            lock->priority_given = donated.value;                     
+            list_insert_ordered (&lock->priorities_given, &donated.lock_elem,
+                                 compare_priority_donation, NULL);
+                                 
             list_insert_ordered (&holder->priorities_list, &donated.elem,
                                  compare_priority_donation, NULL);
             holder->donations++;
@@ -243,17 +245,17 @@ lock_acquire (struct lock *lock)
               Also, if the owner is the initial thread, there is a chance
               it wasn't at all in the ready list.*/
             //sema_down (&ready_semaphore);  
-            if (e->prev == NULL)
+            struct thread *t = list_entry (e, struct thread, 
+                                           elem);
+            t->status = THREAD_READY;
+            if (e->prev == NULL || e->prev->next !=e)
             {
               list_insert_ordered (&ready_list, e, compare_priority, NULL);
             }    
-            else if (e->prev->next != e)  
+            /*else if (e->prev->next != e)  
             {   
-                struct thread *t = list_entry (e, struct thread, 
-                                               elem);
-                t->status = THREAD_READY;
                 list_insert_ordered (&ready_list, e, compare_priority, NULL); 
-            } 
+            }*/ 
             /*We need to remove the element and insert it again, in 
               order to maintain the ordering in the list. It may seem
               inefficient,but remove is O(1) and insert_ordered will
@@ -302,18 +304,21 @@ lock_release (struct lock *lock)
 {
     ASSERT (lock != NULL);
     ASSERT (lock_held_by_current_thread (lock));
-    if (!thread_mlfqs && !(lock->priority_given == -1))
+    if (!thread_mlfqs && !(list_empty (&lock->priorities_given)))
     {   
         struct thread *curr = thread_current ();
         struct list *priorities = &curr->priorities_list;
         struct list_elem *elm;
-        
+        struct list_elem *lock_elm;
+
         enum intr_level old_level = intr_disable (); 
         //sema_down (&curr->priority_sem);
         int old_priority = curr->old_priority;
         elm = list_begin (priorities);
         /* If the lock priority is the first one, then the thread changes
          * its priority to the next one. */
+         
+        int debug = list_entry (elm, struct donated_priority, elem)->value;
         if (lock->priority_given == 
             list_entry (elm, struct donated_priority, elem)->value)
         {

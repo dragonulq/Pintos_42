@@ -520,9 +520,7 @@ init_thread (struct thread *t, const char *name, int priority)
     t->old_priority = -1;
     t->donations = 0;
     t->magic = THREAD_MAGIC;
-    struct list priorities;
-    list_init (&priorities);
-    t->priorities_list = priorities;
+    list_init (&t->priorities_list);
 
     sema_init (&t->sem, 0);  /* Init the semaphore in the DOWN state */
     sema_init (&t->priority_sem, 1);
