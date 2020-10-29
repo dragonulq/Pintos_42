@@ -48,6 +48,7 @@ sema_init (struct semaphore *sema, unsigned value)
     ASSERT (sema != NULL);
 
     sema->value = value;
+    sema->lock = NULL;
     list_init (&sema->waiters);
 }
 
@@ -93,16 +94,39 @@ sema_down (struct semaphore *sema)
     old_level = intr_disable ();
     struct thread *curr = thread_current ();
     int priority_so_far = curr->priority;
+    bool fst_loop = true;
     while (sema->value == 0)
     {   
         if (priority_so_far < curr->priority)
         {
-            priority_so_far = curr->priority;
-            //ASSERT (curr->donee != NULL); 
+            priority_so_far = curr->priority; 
             update_chain (curr, curr->donee);
-        }    
+        }
+        else if (!fst_loop)
+        {
+            struct lock *lck = sema->lock;
+            struct thread *holder = lck->holder;
+            if (holder->priority < curr->priority)
+            {
+                holder->priority = curr->priority;
+                struct donated_priority donated;
+                init_donated_priority (&donated);
+                donated.value = curr->priority;
+                donated.lock = lck;
+                donated.donor = curr;
+                curr->donee = holder;
+                list_insert_ordered (&lck->priorities_given, &donated.lock_elem,
+                                     compare_priority_donation, NULL);
+                                     
+                list_insert_ordered (&holder->priorities_list, &donated.elem,
+                                     compare_priority_donation, NULL);
+                holder->donations++;
+                
+            }        
+        }        
         list_insert_ordered (&sema->waiters, &curr->elem,
                              compare_priority, NULL);
+        fst_loop = false;
         thread_block ();
     }
     sema->value--;
@@ -224,6 +248,7 @@ lock_init (struct lock *lock)
     lock->holder = NULL;
     sema_init (&lock->semaphore, 1);
     list_init (&lock->priorities_given);
+    lock->semaphore.lock = lock;
 }
 
 /* Acquires LOCK, sleeping until it becomes available if
@@ -354,13 +379,18 @@ search_and_delete (struct list *priority_thread, struct list *priority_lock,
         struct list_elem *t_end = list_end (priority_thread);
         for (;t_elem != t_end; t_elem = list_next (t_elem))
         {
-            struct donated_priority *delete_priority = 
+            struct donated_priority *delete_donation = 
             list_entry (t_elem, struct donated_priority, elem);
-            int priority_thread_to_delete = delete_priority->value;
-            struct lock *lock_del = delete_priority->lock;
+            int priority_thread_to_delete = delete_donation->value;
+            struct lock *lock_del = delete_donation->lock;
             if (priority_thread_to_delete == priority_to_delete &&
                 lock == lock_del)
             {
+                struct thread *donor = delete_donation->donor;
+                donor->status = THREAD_READY;
+                list_remove (&donor->elem);
+                list_insert_ordered (&ready_list, &donor->elem, 
+                                     compare_priority, NULL);
                 list_remove (t_elem);
                 curr->donations--;
                 break;
