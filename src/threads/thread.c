@@ -375,17 +375,32 @@ thread_foreach (thread_action_func *func, void *aux)
 void
 thread_set_priority (int new_priority) 
 {
-    struct list_elem *begin = list_begin(&ready_list);
-    if (thread_current ()->old_priority == -1)
+    struct list_elem *fst = list_begin(&ready_list);
+    struct thread *curr = thread_current ();
+    int highest_ready_thread = list_entry (fst, struct thread, elem)->priority;
+    if (thread_mlfqs || curr->old_priority == -1)
     {
-        thread_current ()->priority = new_priority;
-        if (list_entry(begin, struct thread, elem)->priority > 
-            thread_current ()->priority) 
-                thread_yield ();
+        curr->priority = new_priority;
+        if (highest_ready_thread > curr->priority)
+        {   
+            thread_yield ();
+        }        
     } 
     else
-    {
-        thread_current ()->old_priority = new_priority;
+    {   
+        struct list_elem *begin = list_begin (&curr->priorities_list); 
+        int max_priority_received = list_entry (begin, struct donated_priority,
+                                                elem)->value;
+        if (new_priority == max_priority_received)//>=?
+        {
+            curr->priority = new_priority;
+            if (highest_ready_thread > curr->priority)
+            {   
+                thread_yield ();
+            }        
+            return;
+        }                                            
+        curr->old_priority = new_priority;
     }
         
     // Implementation idea:
