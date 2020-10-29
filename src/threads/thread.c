@@ -535,10 +535,10 @@ init_thread (struct thread *t, const char *name, int priority)
     t->old_priority = -1;
     t->donations = 0;
     t->magic = THREAD_MAGIC;
+    t->donee = NULL;
     list_init (&t->priorities_list);
 
     sema_init (&t->sem, 0);  /* Init the semaphore in the DOWN state */
-    sema_init (&t->priority_sem, 1);
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);
     intr_set_level (old_level);

@@ -51,6 +51,33 @@ sema_init (struct semaphore *sema, unsigned value)
     list_init (&sema->waiters);
 }
 
+void
+update_chain (struct thread *donor, struct thread *donee)
+{
+    if (donee == NULL)
+    {
+        printf("DONEE WAS NULL!!!!!\n");
+    }    
+    struct list_elem *elm = list_begin (&donee->priorities_list);
+    struct list_elem *end = list_end (&donee->priorities_list);
+    for(;elm != end;elm = list_next (elm))
+    {
+        struct donated_priority *donated = 
+          list_entry (elm, struct donated_priority, elem);
+        if (donated->donor == donor)
+        {
+            donated->value = donor->priority;
+            donee->priority = donor->priority;
+            break;
+        }            
+    }
+
+    if (donee->donee != NULL)
+    {
+        update_chain (donee, donee->donee);
+    }        
+             
+}  
 /* Down or "P" operation on a semaphore.  Waits for SEMA's value
    to become positive and then atomically decrements it.
 
@@ -67,10 +94,17 @@ sema_down (struct semaphore *sema)
     ASSERT (!intr_context ());
 
     old_level = intr_disable ();
+    struct thread *curr = thread_current ();
+    int priority_so_far = curr->priority;
     while (sema->value == 0)
-    {
-        //list_push_back (&sema->waiters, &thread_current ()->elem);
-        list_insert_ordered (&sema->waiters, &thread_current ()->elem,
+    {   
+        if (priority_so_far < curr->priority)
+        {
+            priority_so_far = curr->priority;
+            //ASSERT (curr->donee != NULL); 
+            update_chain (curr, curr->donee);
+        }    
+        list_insert_ordered (&sema->waiters, &curr->elem,
                              compare_priority, NULL);
         thread_block ();
     }
@@ -211,6 +245,7 @@ init_donated_priority (struct donated_priority *donated)
     donated->elem.prev = NULL;
     donated->elem.next = NULL;
     donated->lock = NULL;
+    donated->donor = NULL;
 }  
    
 void
@@ -240,6 +275,8 @@ lock_acquire (struct lock *lock)
             init_donated_priority (&donated);
             donated.value = current->priority;
             donated.lock = lock;
+            donated.donor = current;
+            current->donee = holder;
             list_insert_ordered (&lock->priorities_given, &donated.lock_elem,
                                  compare_priority_donation, NULL);
                                  

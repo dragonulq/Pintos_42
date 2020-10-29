@@ -85,8 +85,6 @@ typedef int tid_t;
 struct thread
 {
     /* Owned by thread.c. */
-    struct semaphore priority_sem;     /*Semaphore for handling the list of*/
-    struct list priorities_list;      /*priorities */
     tid_t tid;                          /* Thread identifier. */
     enum thread_status status;          /* Thread state. */
     char name[16];                      /* Name (for debugging purposes). */
@@ -102,6 +100,9 @@ struct thread
     int wait_time;                      /* Waiting time. */
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
+    struct list priorities_list;        /*List of priorities received*/
+    struct thread *donee;               /*Pointer to the donee thread*/
+
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
@@ -115,7 +116,8 @@ struct donated_priority {
     int value;
     struct list_elem elem;
     struct list_elem lock_elem;
-    struct lock *lock;  
+    struct lock *lock;
+    struct thread *donor;  
 };  
 
 /* If false (default), use round-robin scheduler.
