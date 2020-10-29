@@ -356,18 +356,20 @@ lock_release (struct lock *lock)
         //sema_down (&curr->priority_sem);
         search_and_delete (priorities, &lock->priorities_given,
                            lock, curr);
+        int priority_after_release;
         if (list_empty (priorities))
         {
-            int old_priority = curr->old_priority;
+            priority_after_release = curr->old_priority;
             curr->old_priority = -1;
-            thread_set_priority (old_priority);
         }    
         else
         {
-            int priority_after_release = list_entry (list_begin (priorities),
+            priority_after_release = list_entry (list_begin (priorities),
                                         struct donated_priority, elem)->value;
-            thread_set_priority (priority_after_release);
         }    
+        lock->holder = NULL;
+        sema_up (&lock->semaphore);
+        thread_set_priority (priority_after_release);
         //elm = list_begin (priorities);
         /* If the lock priority is the first one, then the thread changes
          * its priority to the next one. */
@@ -422,6 +424,7 @@ lock_release (struct lock *lock)
         }    */
         //sema_up (&curr->priority_sem);
         intr_set_level (old_level);
+        return;
     }
     lock->holder = NULL;
     sema_up (&lock->semaphore);
