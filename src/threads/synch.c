@@ -56,7 +56,7 @@ update_chain (struct thread *donor, struct thread *donee)
 {
     if (donee == NULL)
     {
-        printf("DONEE WAS NULL!!!!!\n");
+        return;    
     }    
     struct list_elem *elm = list_begin (&donee->priorities_list);
     struct list_elem *end = list_end (&donee->priorities_list);
@@ -72,10 +72,7 @@ update_chain (struct thread *donor, struct thread *donee)
         }            
     }
 
-    if (donee->donee != NULL)
-    {
-        update_chain (donee, donee->donee);
-    }        
+    update_chain (donee, donee->donee);
              
 }  
 /* Down or "P" operation on a semaphore.  Waits for SEMA's value
