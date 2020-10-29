@@ -114,7 +114,8 @@ struct thread
 struct donated_priority {
     int value;
     struct list_elem elem;
-    struct list_elem lock_elem;  
+    struct list_elem lock_elem;
+    struct lock *lock;  
 };  
 
 /* If false (default), use round-robin scheduler.

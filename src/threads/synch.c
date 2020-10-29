@@ -201,13 +201,16 @@ lock_init (struct lock *lock)
    interrupt handler.  This function may be called with
    interrupts disabled, but interrupts will be turned back on if
    we need to sleep. */
+
 void
 init_donated_priority (struct donated_priority *donated)
 {
     donated->value = 0;
     donated->elem.prev = NULL;
     donated->elem.next = NULL;
-}     
+    donated->lock = NULL;
+}  
+   
 void
 lock_acquire (struct lock *lock)
 {
@@ -234,6 +237,7 @@ lock_acquire (struct lock *lock)
             struct donated_priority donated;
             init_donated_priority (&donated);
             donated.value = current->priority;
+            donated.lock = lock;
             list_insert_ordered (&lock->priorities_given, &donated.lock_elem,
                                  compare_priority_donation, NULL);
                                  
@@ -299,6 +303,41 @@ lock_try_acquire (struct lock *lock)
    An interrupt handler cannot acquire a lock, so it does not
    make sense to try to release a lock within an interrupt
    handler. */
+
+void
+search_and_delete (struct list *priority_thread, struct list *priority_lock,
+                   struct lock *lock, struct thread *curr)
+{
+    struct list_elem *lock_elem = list_begin (priority_lock);
+    struct list_elem *lock_end = list_end (priority_lock);
+    for(; lock_elem != lock_end; lock_elem = list_next (lock_elem))
+    {   
+        int priority_to_delete = list_entry (lock_elem, struct donated_priority,
+                                             lock_elem)->value;
+        struct list_elem *t_elem = list_begin (priority_thread);
+        struct list_elem *t_end = list_end (priority_thread);
+        for (;t_elem != t_end; t_elem = list_next (t_elem))
+        {
+            struct donated_priority *delete_priority = 
+            list_entry (t_elem, struct donated_priority, elem);
+            int priority_thread_to_delete = delete_priority->value;
+            struct lock *lock_del = delete_priority->lock;
+            if (priority_thread_to_delete == priority_to_delete &&
+                lock == lock_del)
+            {
+                list_remove (t_elem);
+                curr->donations--;
+                break;
+            }    
+        }      
+    }
+    /*Removing all elements from the priority_lock list*/
+    priority_lock->head.next = &priority_lock->tail;
+    priority_lock->head.prev = NULL;
+    priority_lock->tail.next = NULL;
+    priority_lock->tail.prev = &priority_lock->head;    
+}  
+   
 void
 lock_release (struct lock *lock)
 {
@@ -308,18 +347,31 @@ lock_release (struct lock *lock)
     {   
         struct thread *curr = thread_current ();
         struct list *priorities = &curr->priorities_list;
-        struct list_elem *elm;
-        struct list_elem *lock_elm;
+       // struct list_elem *elm;
+        //struct list_elem *lock_elm;
 
         enum intr_level old_level = intr_disable (); 
         //sema_down (&curr->priority_sem);
-        int old_priority = curr->old_priority;
-        elm = list_begin (priorities);
+        search_and_delete (priorities, &lock->priorities_given,
+                           lock, curr);
+        if (list_empty (priorities))
+        {
+            int old_priority = curr->old_priority;
+            curr->old_priority = -1;
+            thread_set_priority (old_priority);
+        }    
+        else
+        {
+            int priority_after_release = list_entry (list_begin (priorities),
+                                        struct donated_priority, elem)->value;
+            thread_set_priority (priority_after_release);
+        }    
+        //elm = list_begin (priorities);
         /* If the lock priority is the first one, then the thread changes
          * its priority to the next one. */
          
-        int debug = list_entry (elm, struct donated_priority, elem)->value;
-        if (lock->priority_given == 
+        //int debug = list_entry (elm, struct donated_priority, elem)->value;
+        /*if (lock->priority_given == 
             list_entry (elm, struct donated_priority, elem)->value)
         {
             struct list_elem *removed_elem = list_pop_front (priorities);
@@ -355,18 +407,17 @@ lock_release (struct lock *lock)
                 elm = list_next (elm);
             }
             
-        }        
-        curr->donations--;
-        lock->priority_given = -1;
+        } */       
+        //curr->donations--;
         
-        if (!curr->donations)
+       /* if (!curr->donations)
         {  
             thread_current ()->old_priority = -1;
             //enum intr_level old_level = intr_disable ();
             //sema_up (&curr->priority_sem);
             thread_set_priority (old_priority);
             //intr_set_level (old_level);
-        }    
+        }    */
         //sema_up (&curr->priority_sem);
         intr_set_level (old_level);
     }
