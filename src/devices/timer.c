@@ -194,15 +194,16 @@ timer_interrupt (struct intr_frame *args UNUSED)
 
     struct thread *curr; /* Current thread. */
 
-    while(!list_empty(&waiting_threads))
+    while (!list_empty (&waiting_threads))
     {
-        curr = list_entry(list_front(&waiting_threads), struct thread, waiting_elem);
-        if(curr->wait_time > ticks) {
+        curr =
+        list_entry (list_front (&waiting_threads), struct thread, waiting_elem);
+        if (curr->wait_time > ticks) {
             break;
         }
 
-        sema_up(&curr->sem);
-        list_pop_front(&waiting_threads);
+        sema_up (&curr->sem);
+        list_pop_front (&waiting_threads);
     }
 }
 

@@ -78,10 +78,12 @@ static void *alloc_frame (struct thread *, size_t size);
 static void schedule (void);
 void thread_schedule_tail (struct thread *prev);
 static tid_t allocate_tid (void);
+
 static void update_load_avg(void);
 static void update_recent_cpu(struct thread *t, void *aux UNUSED);
 static void update_priority(struct thread *t, void *aux UNUSED);
 static void yield_if_necessary (void);
+
 bool compare_helper (const struct list_elem *a, const struct list_elem *b,
                            void *aux); 
 bool compare_priority (const struct list_elem *a, const struct list_elem *b,
@@ -263,7 +265,7 @@ thread_create (const char *name, int priority,
     sf = alloc_frame (t, sizeof *sf);
     sf->eip = switch_entry;
     sf->ebp = 0;
-
+    
     intr_set_level (old_level);
     if (thread_mlfqs)
     {
@@ -277,7 +279,13 @@ thread_create (const char *name, int priority,
 
     /* Add to run queue. */
     thread_unblock (t);
-
+    struct thread *curr = thread_current ();
+    struct list_elem *front = list_front (&ready_list);
+    if (list_entry (front, struct thread, elem)->priority >= curr->priority)
+    {
+      thread_yield ();
+    }    
+    intr_set_level (old_level);
     return tid;
 }
 
@@ -316,7 +324,6 @@ thread_unblock (struct thread *t)
 
     ASSERT (t->status == THREAD_BLOCKED);
 
-    //list_push_back (&ready_list, &t->elem);
     list_insert_ordered (&ready_list, &t->elem, compare_priority , NULL);
     t->status = THREAD_READY;
     
@@ -389,10 +396,17 @@ thread_yield (void)
 
 
     old_level = intr_disable ();
+    struct list_elem *e = &cur->elem;
     if (cur != idle_thread)
-        //priority_over_peers = false;
-        list_insert_ordered (&ready_list, &cur->elem, compare_priority, NULL);
-        //priority_over_peers = true;
+
+    {  
+        if (e->prev != NULL && e->prev->next == e)
+        {
+            list_remove (e);    
+        }
+            
+        list_insert_ordered (&ready_list, e, compare_priority, NULL);
+    }
     cur->status = THREAD_READY;
     schedule ();
     intr_set_level (old_level);
@@ -419,15 +433,34 @@ thread_foreach (thread_action_func *func, void *aux)
 void
 thread_set_priority (int new_priority) 
 {
-        struct list_elem *begin = list_begin(&ready_list);
-        if (thread_current()->old_priority == -1) {
-            thread_current()->priority = new_priority;
-            if (list_entry(begin, struct thread, elem)->priority >
-                                                        thread_current()->priority)
-            thread_yield();
-        } else {
-            thread_current()->old_priority = new_priority;
-        }
+    struct list_elem *fst = list_begin(&ready_list);
+    struct thread *curr = thread_current ();
+    int highest_ready_thread = list_entry (fst, struct thread, elem)->priority;
+    if (thread_mlfqs || curr->old_priority == -1)
+    {
+        curr->priority = new_priority;
+        if (highest_ready_thread > curr->priority)
+        {   
+            thread_yield ();
+        }        
+    } 
+    else
+    {   
+        struct list_elem *begin = list_begin (&curr->priorities_list); 
+        int max_priority_received = list_entry (begin, struct donated_priority,
+                                                elem)->value;
+        if (new_priority == max_priority_received)//>=?
+        {
+            curr->priority = new_priority;
+            if (highest_ready_thread > curr->priority)
+            {   
+                thread_yield ();
+            }        
+            return;
+        }                                            
+        curr->old_priority = new_priority;
+    }
+
     // Implementation idea:
     // Make old_priority and priority equal then operate on set_priority based
     // on old_priority so that you don't ruin the donation of priority
@@ -626,19 +659,14 @@ init_thread (struct thread *t, const char *name, int priority)
     strlcpy (t->name, name, sizeof t->name);
     t->stack = (uint8_t *) t + PGSIZE;
 
+    t->priority = priority;
     t->old_priority = -1;
     t->donations = 0;
-
     t->magic = THREAD_MAGIC;
-    struct list priorities;
-    list_init (&priorities);
-    t->priorities_list = priorities;
-
-        t->priority = priority;
-
+    t->donee = NULL;
+    list_init (&t->priorities_list);
 
     sema_init (&t->sem, 0);  /* Init the semaphore in the DOWN state */
-    sema_init (&t->priority_sem, 1);
 
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);

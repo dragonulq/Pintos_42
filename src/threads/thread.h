@@ -107,11 +107,15 @@ struct thread
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
 
+
     fixed_point recent_cpu;
     int nice;
 
     struct semaphore priority_sem;     /*Semaphore for handling the list of*/
     struct list priorities_list;      /*priorities */
+
+    struct thread *donee;               /*Pointer to the donee thread*/
+
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
@@ -124,7 +128,12 @@ struct thread
 
 struct donated_priority {
     int value;
-    struct list_elem elem;  
+
+    struct list_elem elem;
+    struct list_elem lock_elem;
+    struct lock *lock;
+    struct thread *donor;  
+
 };  
 
 /* If false (default), use round-robin scheduler.
@@ -170,7 +179,9 @@ int thread_get_load_avg (void);
 /* Helps comparing the threads by their waiting time. They are ordered
    from the smallest tot the largest waiting time. */
 
-bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux);
+bool compare_helper (const struct list_elem *a, const struct list_elem *b, 
+                     void *aux);
+
 bool compare_priority_donation (const struct list_elem *a,
                                 const struct list_elem *b, void *aux);
 bool compare_priority (const struct list_elem *a,
