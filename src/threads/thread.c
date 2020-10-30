@@ -56,7 +56,7 @@ static long long user_ticks;    /* # of timer ticks in user programs. */
 
 
 static fixed_point load_avg = (fixed_point) 0; /* Initial load_avg with value 0. */
-static int ready_threads = 0; /* Number pf threads ready to run */
+static int ready_threads = 0; /* Number of threads ready to run */
 
 /* Scheduling. */
 #define TIME_SLICE 4            /* # of timer ticks to give each thread. */
@@ -78,9 +78,9 @@ static void *alloc_frame (struct thread *, size_t size);
 static void schedule (void);
 void thread_schedule_tail (struct thread *prev);
 static tid_t allocate_tid (void);
-void update_load_avg(void);
-void update_recent_cpu(struct thread *t);
-void update_priority(struct thread *t);
+static void update_load_avg(void);
+static void update_recent_cpu(struct thread *t, void *aux UNUSED);
+static void update_priority(struct thread *t, void *aux UNUSED);
 static void yield_if_necessary (void);
 bool compare_helper (const struct list_elem *a, const struct list_elem *b,
                            void *aux); 
@@ -180,7 +180,6 @@ thread_tick (int ticks)
 
         if (ticks % TIMER_FREQ == 0)
         {
-            ASSERT(ready_threads >= 0);
             update_load_avg();
             thread_foreach(update_recent_cpu, NULL);
         }
@@ -196,10 +195,7 @@ thread_tick (int ticks)
             intr_yield_on_return();
         }
 
-    }
-
-    /* Enforce preemption. */
-    if (++thread_ticks >= TIME_SLICE)
+    } else if (++thread_ticks >= TIME_SLICE)
         intr_yield_on_return ();
 }
 
@@ -272,8 +268,8 @@ thread_create (const char *name, int priority,
     if (thread_mlfqs)
     {
         struct thread *cur = thread_current ();
-        old_level = intr_disable();
         t->nice = cur->nice;
+        old_level = intr_disable();
         t->recent_cpu = cur->recent_cpu;
         t->priority = cur->priority;
         intr_set_level(old_level);
@@ -323,7 +319,12 @@ thread_unblock (struct thread *t)
     //list_push_back (&ready_list, &t->elem);
     list_insert_ordered (&ready_list, &t->elem, compare_priority , NULL);
     t->status = THREAD_READY;
-    //yield_if_necessary ();
+    if (!list_empty (&ready_list)
+        && thread_current ()->priority
+           < list_entry (list_front (&ready_list), struct thread, elem)->priority)
+    {
+        thread_yield ();
+    }
     intr_set_level (old_level);
 }
 
@@ -443,7 +444,7 @@ thread_get_priority (void)
 {
     int priority;
     enum intr_level old_level = intr_disable ();
-    return thread_current ()->priority;
+    priority = thread_current ()->priority;
     intr_set_level (old_level);
 
     return priority;
@@ -465,7 +466,7 @@ thread_set_nice (int nice UNUSED)
     enum intr_level old_level = intr_disable();
 
     thread_current()->nice = nice;
-    update_priority(thread_current());
+    update_priority(thread_current(), NULL);
     yield_if_necessary();
 
     intr_set_level(old_level);
@@ -473,7 +474,7 @@ thread_set_nice (int nice UNUSED)
 
 
 
-void update_priority(struct thread * t) {
+static void update_priority(struct thread * t, void *aux UNUSED) {
   int new_priority = round_to_nearest_int(sub_fp_fp(int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR),
                                                     div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR)));
   t->priority = new_priority < PRI_MIN ? PRI_MIN : new_priority;
@@ -508,7 +509,7 @@ thread_get_load_avg (void)
 }
 
 
-void 
+static void
 update_load_avg()
 {
     ASSERT(ready_threads >= 0);
@@ -518,8 +519,7 @@ update_load_avg()
                  mul_fp_int(READY_THREAD_FACTOR, ready_threads)
                );
 
-     /* Update the recent_cpu value of every thread. */
-     //thread_foreach(update_recent_cpu, NULL);
+
 }
 
 
@@ -528,15 +528,16 @@ int
 thread_get_recent_cpu (void)
 {
     int recent_cpu;
-    enum intr_level old_level = intr_disable();
+    enum intr_level old_level;
+    old_level = intr_disable();
     recent_cpu = round_to_nearest_int(thread_current()->recent_cpu) * 100;
     intr_set_level(old_level);
     return recent_cpu;
 
 }
 
-void
-update_recent_cpu(struct thread *t)
+static void
+update_recent_cpu(struct thread *t, void *aux UNUSED)
 {
     fixed_point factor= div_fp_fp(mul_fp_int(load_avg, 2), 
                                 add_fp_int(mul_fp_int(load_avg, 2), 1));

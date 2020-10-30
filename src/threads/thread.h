@@ -109,6 +109,7 @@ struct thread
 
     fixed_point recent_cpu;
     int nice;
+
     struct semaphore priority_sem;     /*Semaphore for handling the list of*/
     struct list priorities_list;      /*priorities */
 
@@ -170,9 +171,6 @@ int thread_get_load_avg (void);
    from the smallest tot the largest waiting time. */
 
 bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux);
-void update_load_avg(void);
-void update_recent_cpu(struct thread *t);
-void update_priority(struct thread *t);
 bool compare_priority_donation (const struct list_elem *a,
                                 const struct list_elem *b, void *aux);
 bool compare_priority (const struct list_elem *a,
