@@ -163,29 +163,37 @@ thread_tick (int ticks)
     else
         kernel_ticks++;
 
-    if (thread_mlfqs)
+/* Advanced scheduler handler */
+    if(thread_mlfqs)
     {
         ready_threads = threads_ready();
         if (t != idle_thread)
         {
-            t->recent_cpu = add_fp_int(t->recent_cpu, 1);
+            /* Updates the recent cpu for the current thread and the
+               size of ready_list, if necessary. */
+            t->recent_cpu = add_fp_int (t->recent_cpu, 1);
             ready_threads++;
         }
         if (ticks % TIMER_FREQ == 0)
         {
-            update_load_avg();
-            thread_foreach(update_recent_cpu, NULL);
+            /* Updates load_avg and every thread's recent_cpu
+               once per second. */
+            update_load_avg ();
+            thread_foreach (update_recent_cpu, NULL);
         }
         if (ticks % TIME_SLICE == 0)
         {
-            thread_foreach(update_priority, NULL);
+            /* Update each thread's priority every forth clock tick. */
+            thread_foreach (update_priority, NULL);
             if (ticks % TIMER_FREQ == 0)
-                list_sort(&ready_list, compare_priority, NULL);
-            intr_yield_on_return();
-        }
-    } else 
-        if (++thread_ticks >= TIME_SLICE)
+                list_sort (&ready_list, compare_priority, NULL);
             intr_yield_on_return ();
+        }
+    }
+
+    /* Enforce preemption. */
+    if (++thread_ticks >= TIME_SLICE)
+        intr_yield_on_return ();
 }
 
 /* Prints thread statistics. */
@@ -256,12 +264,14 @@ thread_create (const char *name, int priority,
     intr_set_level (old_level);
     if (thread_mlfqs)
     {
+        /* Each new created thread inherits the properties from its parent. */
         struct thread *cur = thread_current ();
+
+        old_level = intr_disable ();
         t->nice = cur->nice;
-        old_level = intr_disable();
         t->recent_cpu = cur->recent_cpu;
         t->priority = cur->priority;
-        intr_set_level(old_level);
+        intr_set_level (old_level);
     }
 
     /* Add to run queue. */
@@ -414,11 +424,14 @@ thread_foreach (thread_action_func *func, void *aux)
 void
 thread_set_priority (int new_priority) 
 {
+    if (thread_mlfqs)
+        return;
+    enum intr_level old_level = intr_disable ();
     struct list_elem *fst = list_begin(&ready_list);
     struct thread *curr = thread_current ();
     int highest_ready_thread = list_entry (fst, struct thread, elem)->priority;
 
-    if (thread_mlfqs || curr->old_priority == -1)
+    if (curr->old_priority == -1)
     {
         curr->priority = new_priority;
         if (highest_ready_thread > curr->priority)   
@@ -433,11 +446,13 @@ thread_set_priority (int new_priority)
         {
             curr->priority = new_priority;
             if (highest_ready_thread > curr->priority)
-                thread_yield ();       
+                thread_yield ();
+            intr_set_level (old_level);
             return;
         }                                            
         curr->old_priority = new_priority;
     }
+    intr_set_level (old_level);
 
     // Implementation idea:
     // Make old_priority and priority equal then operate on set_priority based
@@ -449,8 +464,9 @@ int
 thread_get_priority (void)
 {
     int priority;
-    enum intr_level old_level = intr_disable ();
+    enum intr_level old_level;
 
+    old_level = intr_disable ();
     priority = thread_current ()->priority;
     intr_set_level (old_level);
 
@@ -463,16 +479,21 @@ thread_set_nice (int nice UNUSED)
 {
     enum intr_level old_level;
 
-    if(nice > MAX_NICE) 
+    if (nice > MAX_NICE)
+    {
         nice = MAX_NICE;
-     else 
-         if (nice < MIN_NICE) 
-            nice = MIN_NICE;
-    old_level = intr_disable();
-    thread_current()->nice = nice;
-    update_priority(thread_current(), NULL);
-    yield_if_necessary();
-    intr_set_level(old_level);
+    } else if (nice < MIN_NICE)
+    {
+        nice = MIN_NICE;
+    }
+
+    /* Updates the priority of the current thread after changing
+       the nice value. */
+    old_level = intr_disable ();
+    thread_current ()->nice = nice;
+    update_priority (thread_current (), NULL);
+    yield_if_necessary ();
+    intr_set_level (old_level);
 }
 
 
@@ -480,8 +501,8 @@ thread_set_nice (int nice UNUSED)
 static void update_priority(struct thread * t, void *aux UNUSED) {
     int new_priority = 
       round_to_nearest_int(
-              sub_fp_fp(int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR),
-              div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR))
+              sub_fp_fp(int_to_fixed_point (PRI_MAX - t->nice * NICE_FACTOR),
+              div_fp_int (t->recent_cpu, RECENT_CPU_FACTOR))
               );
 
     t->priority = new_priority < PRI_MIN ? PRI_MIN : new_priority;
@@ -492,10 +513,11 @@ int
 thread_get_nice (void)
 {
     int nice;
-    enum intr_level old_level = intr_disable();
+    enum intr_level old_level;
 
-    nice = thread_current()->nice;
-    intr_set_level(old_level);
+    old_level= intr_disable ();
+    nice = thread_current ()->nice;
+    intr_set_level (old_level);
 
     return nice;
 }
@@ -505,24 +527,27 @@ int
 thread_get_load_avg (void)
 {
     int average;
-    enum intr_level old_level = intr_disable();
+    enum intr_level old_level;
 
-    average = round_to_nearest_int(mul_fp_int(load_avg, 100));
-    intr_set_level(old_level);
+    old_level= intr_disable ();
+    average = round_to_nearest_int (mul_fp_int (load_avg, 100));
+    intr_set_level (old_level);
 
     return average;
 }
 
 
-static void
-update_load_avg()
-{
-    ASSERT(ready_threads >= 0);
 
-    load_avg = add_fp_fp(
-                 mul_fp_fp(load_avg, LOAD_AVG_FACTOR),
-                 mul_fp_int(READY_THREAD_FACTOR, ready_threads)
-               );
+/*Updates the value of load_avg*/
+static void
+update_load_avg ()
+{
+    ASSERT (ready_threads >= 0);
+
+    load_avg = add_fp_fp (
+            mul_fp_fp (load_avg, LOAD_AVG_FACTOR),
+            mul_fp_int (READY_THREAD_FACTOR, ready_threads)
+    );
 }
 
 /* Returns 100 times the current thread's recent_cpu value. */
@@ -532,9 +557,9 @@ thread_get_recent_cpu (void)
     int recent_cpu;
     enum intr_level old_level;
 
-    old_level = intr_disable();
-    recent_cpu = round_to_nearest_int(thread_current()->recent_cpu) * 100;
-    intr_set_level(old_level);
+    old_level = intr_disable ();
+    recent_cpu = round_to_nearest_int (thread_current ()->recent_cpu) * 100;
+    intr_set_level (old_level);
 
     return recent_cpu;
 
@@ -543,9 +568,9 @@ thread_get_recent_cpu (void)
 static void
 update_recent_cpu(struct thread *t, void *aux UNUSED)
 {
-    fixed_point factor= div_fp_fp(mul_fp_int(load_avg, 2), 
-                                add_fp_int(mul_fp_int(load_avg, 2), 1));
-    t->recent_cpu = add_fp_int(mul_fp_fp(factor, t->recent_cpu), 
+    fixed_point factor= div_fp_fp (mul_fp_int (load_avg, 2),
+                                add_fp_int (mul_fp_int (load_avg, 2), 1));
+    t->recent_cpu = add_fp_int (mul_fp_fp (factor, t->recent_cpu),
                                 t->nice);
 }
 
@@ -759,6 +784,8 @@ allocate_tid (void)
     return tid;
 }
 
+/* If the current threads doesn't have the highest priority anymore,
+   yields. */
 static void
 yield_if_necessary (void)
 {

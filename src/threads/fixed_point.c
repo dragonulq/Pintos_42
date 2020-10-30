@@ -1,6 +1,6 @@
 #include "threads/fixed_point.h"
 
-
+/* Methods for fixed-point arithmetic */
 
 
 fixed_point int_to_fixed_point(int n);

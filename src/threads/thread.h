@@ -125,10 +125,11 @@ struct donated_priority {
     int value;
     struct list_elem elem;
     struct list_elem lock_elem;
-    struct lock *lock;
-    struct thread *donor;  
-
-};  
+    struct lock *lock;                  /* We want to know which lock caused
+                                           the donation. */
+    struct thread *donor;               /* We want to know which thread
+                                           donated. */
+};
 
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.
