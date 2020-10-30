@@ -106,16 +106,11 @@ struct thread
     int wait_time;                      /* Waiting time. */
     struct list_elem waiting_elem;      /* Element for waiting_threads. */
     struct semaphore sem;               /* Semaphore for handling waiting threads. */
-
-
     fixed_point recent_cpu;
     int nice;
 
-    struct semaphore priority_sem;     /*Semaphore for handling the list of*/
-    struct list priorities_list;      /*priorities */
-
+    struct list priorities_list;     
     struct thread *donee;               /*Pointer to the donee thread*/
-
 
 #ifdef USERPROG
     /* Owned by userprog/process.c. */
@@ -128,7 +123,6 @@ struct thread
 
 struct donated_priority {
     int value;
-
     struct list_elem elem;
     struct list_elem lock_elem;
     struct lock *lock;

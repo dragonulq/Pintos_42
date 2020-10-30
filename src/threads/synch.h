@@ -10,7 +10,8 @@ struct semaphore
 {
     unsigned value;             /* Current value. */
     struct list waiters;        /* List of waiting threads. */
-    struct lock *lock;          /*The semaphore may be owned by a lock*/
+    struct lock *lock;          /*The semaphore may be owned by a lock and if 
+                                so,a pointer to it will be useful in sema_down*/
 };
 
 void sema_init (struct semaphore *, unsigned value);

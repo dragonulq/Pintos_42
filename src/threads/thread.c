@@ -449,7 +449,7 @@ thread_set_priority (int new_priority)
         struct list_elem *begin = list_begin (&curr->priorities_list); 
         int max_priority_received = list_entry (begin, struct donated_priority,
                                                 elem)->value;
-        if (new_priority == max_priority_received)//>=?
+        if (new_priority == max_priority_received)
         {
             curr->priority = new_priority;
             if (highest_ready_thread > curr->priority)
