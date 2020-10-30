@@ -22,7 +22,7 @@
 
 /* List of processes in THREAD_READY state, that is, processes
    that are ready to run but not actually running. */
-static struct list ready_list;
+struct list ready_list;
 
 /* List of all processes.  Processes are added to this list
    when they are first scheduled and removed when they exit. */
@@ -45,6 +45,9 @@ struct kernel_thread_frame
     void *aux;                  /* Auxiliary data for function. */
 };
 
+/*Semaphore used for accessing the list of ready threads*/
+struct semaphore ready_semaphore;
+
 /* Statistics. */
 static long long idle_ticks;    /* # of timer ticks spent idle. */
 static long long kernel_ticks;  /* # of timer ticks in kernel threads. */
@@ -66,10 +69,17 @@ static struct thread *running_thread (void);
 static struct thread *next_thread_to_run (void);
 static void init_thread (struct thread *, const char *name, int priority);
 static bool is_thread (struct thread *) UNUSED;
-                                        static void *alloc_frame (struct thread *, size_t size);
-                                        static void schedule (void);
-                                        void thread_schedule_tail (struct thread *prev);
-                                        static tid_t allocate_tid (void);
+static void *alloc_frame (struct thread *, size_t size);
+static void schedule (void);
+void thread_schedule_tail (struct thread *prev);
+static tid_t allocate_tid (void);
+bool compare_helper (const struct list_elem *a, const struct list_elem *b,
+                           void *aux); 
+bool compare_priority (const struct list_elem *a, const struct list_elem *b,
+                       void *aux); 
+
+bool compare_priority_donation (const struct list_elem *a, 
+                                const struct list_elem *b, void *aux);
 
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
@@ -84,14 +94,15 @@ static bool is_thread (struct thread *) UNUSED;
 
    It is not safe to call thread_current() until this function
    finishes. */
-        void
-        thread_init (void)
+void
+thread_init (void)
 {
     ASSERT (intr_get_level () == INTR_OFF);
 
     lock_init (&tid_lock);
     list_init (&ready_list);
     list_init (&all_list);
+    sema_init (&ready_semaphore,1);
 
     /* Set up a thread structure for the running thread. */
     initial_thread = running_thread ();
@@ -211,11 +222,16 @@ thread_create (const char *name, int priority,
     sf->eip = switch_entry;
     sf->ebp = 0;
 
-    intr_set_level (old_level);
 
     /* Add to run queue. */
     thread_unblock (t);
-
+    struct thread *curr = thread_current ();
+    struct list_elem *front = list_front (&ready_list);
+    if (list_entry (front, struct thread, elem)->priority >= curr->priority)
+    {
+      thread_yield ();
+    }    
+    intr_set_level (old_level);
     return tid;
 }
 
@@ -252,7 +268,8 @@ thread_unblock (struct thread *t)
 
     old_level = intr_disable ();
     ASSERT (t->status == THREAD_BLOCKED);
-    list_push_back (&ready_list, &t->elem);
+    //list_push_back (&ready_list, &t->elem); old implementation
+    list_insert_ordered (&ready_list, &t->elem, compare_priority , NULL);
     t->status = THREAD_READY;
     intr_set_level (old_level);
 }
@@ -322,8 +339,16 @@ thread_yield (void)
     ASSERT (!intr_context ());
 
     old_level = intr_disable ();
+    struct list_elem *e = &cur->elem;
     if (cur != idle_thread)
-        list_push_back (&ready_list, &cur->elem);
+    {  
+        if (e->prev != NULL && e->prev->next == e)
+        {
+            list_remove (e);    
+        }
+            
+        list_insert_ordered (&ready_list, e, compare_priority, NULL);
+    }    
     cur->status = THREAD_READY;
     schedule ();
     intr_set_level (old_level);
@@ -348,9 +373,39 @@ thread_foreach (thread_action_func *func, void *aux)
 
 /* Sets the current thread's priority to NEW_PRIORITY. */
 void
-thread_set_priority (int new_priority)
+thread_set_priority (int new_priority) 
 {
-    thread_current ()->priority = new_priority;
+    struct list_elem *fst = list_begin(&ready_list);
+    struct thread *curr = thread_current ();
+    int highest_ready_thread = list_entry (fst, struct thread, elem)->priority;
+    if (thread_mlfqs || curr->old_priority == -1)
+    {
+        curr->priority = new_priority;
+        if (highest_ready_thread > curr->priority)
+        {   
+            thread_yield ();
+        }        
+    } 
+    else
+    {   
+        struct list_elem *begin = list_begin (&curr->priorities_list); 
+        int max_priority_received = list_entry (begin, struct donated_priority,
+                                                elem)->value;
+        if (new_priority == max_priority_received)//>=?
+        {
+            curr->priority = new_priority;
+            if (highest_ready_thread > curr->priority)
+            {   
+                thread_yield ();
+            }        
+            return;
+        }                                            
+        curr->old_priority = new_priority;
+    }
+        
+    // Implementation idea:
+    // Make old_priority and priority equal then operate on set_priority based
+    // on old_priority so that you don't ruin the donation of priority
 }
 
 /* Returns the current thread's priority. */
@@ -477,10 +532,13 @@ init_thread (struct thread *t, const char *name, int priority)
     strlcpy (t->name, name, sizeof t->name);
     t->stack = (uint8_t *) t + PGSIZE;
     t->priority = priority;
+    t->old_priority = -1;
+    t->donations = 0;
     t->magic = THREAD_MAGIC;
+    t->donee = NULL;
+    list_init (&t->priorities_list);
 
-    sema_init(&t->sem, 0);  /* Init the semaphore in the DOWN state */
-
+    sema_init (&t->sem, 0);  /* Init the semaphore in the DOWN state */
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);
     intr_set_level (old_level);
@@ -607,6 +665,29 @@ bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *
     return t1->wait_time < t2->wait_time;
 }
 
+/* We order the priority_list for each thread desceding according to other
+ * thread's priorities. */
+
+bool compare_priority_donation(const struct list_elem *a, 
+                               const struct list_elem *b, void *aux) 
+{ 
+    const struct donated_priority *t1 = list_entry (a, struct donated_priority, 
+                                                   elem);
+    const struct donated_priority *t2 = list_entry (b, struct donated_priority, 
+                                                   elem);
+    return t1->value > t2->value;
+}
+
+/*We order the list according to priorities, but if they are equal
+ we also take into account if they are part of a nested donation*/
+bool
+compare_priority (const struct list_elem *a, const struct list_elem *b, 
+                  void *aux)
+{
+    const struct thread *t1 = list_entry (a, struct thread, elem);
+    const struct thread *t2 = list_entry (b, struct thread, elem);
+    return t1->priority > t2->priority;
+}
 /* Offset of `stack' member within `struct thread'.
    Used by switch.S, which can't figure it out on its own. */
 uint32_t thread_stack_ofs = offsetof (struct thread, stack);

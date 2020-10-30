@@ -3,12 +3,14 @@
 
 #include <list.h>
 #include <stdbool.h>
+//#include <threads/malloc.h>
 
 /* A counting semaphore. */
 struct semaphore
 {
     unsigned value;             /* Current value. */
     struct list waiters;        /* List of waiting threads. */
+    struct lock *lock;          /*The semaphore may be owned by a lock*/
 };
 
 void sema_init (struct semaphore *, unsigned value);
@@ -22,6 +24,8 @@ struct lock
 {
     struct thread *holder;      /* Thread holding lock (for debugging). */
     struct semaphore semaphore; /* Binary semaphore controlling access. */
+    struct list priorities_given; /*Priorities given to acquire this lock*/
+                                
 };
 
 void lock_init (struct lock *);
@@ -40,6 +44,8 @@ void cond_init (struct condition *);
 void cond_wait (struct condition *, struct lock *);
 void cond_signal (struct condition *, struct lock *);
 void cond_broadcast (struct condition *, struct lock *);
+bool compare_sema (const struct list_elem *a, const struct list_elem *b, 
+                   void *aux);
 
 /* Optimization barrier.
 
