@@ -34,9 +34,7 @@ int
 round_to_nearest_int(fixed_point fp)
 {
     if(fp >= 0)
-    {
         return (fp + BIT_FACTOR / 2) / BIT_FACTOR;
-    }
     return (fp - BIT_FACTOR / 2) / BIT_FACTOR;
 }
 

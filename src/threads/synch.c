@@ -34,6 +34,13 @@
 #include "threads/thread.h"
 #include "threads/malloc.h"
 
+static void update_chain (struct thread *donor, struct thread *donee);
+static void init_donated_priority (struct donated_priority *donated);
+static void search_and_delete (struct list *priority_thread, 
+                        struct list *priority_lock,
+                        struct lock *lock, struct thread *curr);
+
+
 /* Initializes semaphore SEMA to VALUE.  A semaphore is a
    nonnegative integer along with two atomic operators for
    manipulating it:
@@ -53,15 +60,15 @@ sema_init (struct semaphore *sema, unsigned value)
     list_init (&sema->waiters);
 }
 
-void
+static void
 update_chain (struct thread *donor, struct thread *donee)
 {
     if (donee == NULL)
-    {
-        return;    
-    }    
+        return;
+
     struct list_elem *elm = list_begin (&donee->priorities_list);
     struct list_elem *end = list_end (&donee->priorities_list);
+
     for(;elm != end;elm = list_next (elm))
     {
         struct donated_priority *donated = 
@@ -73,10 +80,9 @@ update_chain (struct thread *donor, struct thread *donee)
             break;
         }            
     }
+    update_chain (donee, donee->donee);         
+}
 
-    update_chain (donee, donee->donee);
-             
-}  
 /* Down or "P" operation on a semaphore.  Waits for SEMA's value
    to become positive and then atomically decrements it.
 
@@ -123,10 +129,12 @@ sema_down (struct semaphore *sema)
                 donated.lock = lck;
                 donated.donor = curr;
                 curr->donee = holder;
-                list_insert_ordered (&lck->priorities_given, &donated.lock_elem,
+                list_insert_ordered (&lck->priorities_given, 
+                                     &donated.lock_elem,
                                      compare_priority_donation, NULL);
                                      
-                list_insert_ordered (&holder->priorities_list, &donated.elem,
+                list_insert_ordered (&holder->priorities_list, 
+                                     &donated.elem,
                                      compare_priority_donation, NULL);
                 holder->donations++;
                 struct list_elem *e = &holder->elem;  
@@ -141,7 +149,6 @@ sema_down (struct semaphore *sema)
                   list_remove (e);
                   list_insert_ordered (&ready_list, e, compare_priority, NULL); 
                 }    
-                
             }        
         }        
         list_insert_ordered (&sema->waiters, &curr->elem,
@@ -199,14 +206,12 @@ sema_up (struct semaphore *sema)
     {
        struct list_elem *front = list_front (&ready_list);
        struct thread *curr = thread_current ();
-       /*We yield right after we have upped the semaphore if there are other
-        higher-priority threads waiting.*/
+       /* We yield right after we have upped the semaphore if there are other
+          higher-priority threads waiting. */
        if (list_entry (front, struct thread, elem)->priority > curr->priority
             && !intr_context ())
-        {
             thread_yield ();
-        }    
-    }    
+    }
     intr_set_level (old_level);
 }
 
@@ -285,7 +290,7 @@ lock_init (struct lock *lock)
    interrupts disabled, but interrupts will be turned back on if
    we need to sleep. */
 
-void
+static void
 init_donated_priority (struct donated_priority *donated)
 {
     donated->value = 0;
@@ -301,6 +306,7 @@ lock_acquire (struct lock *lock)
     ASSERT (lock != NULL);
     ASSERT (!intr_context ());
     ASSERT (!lock_held_by_current_thread (lock));
+
     struct thread *current = thread_current ();  
     struct thread *holder = lock->holder;
 
@@ -310,19 +316,19 @@ lock_acquire (struct lock *lock)
         if (holder->priority < current->priority)
         {
             struct list_elem *e = &holder->elem;  
-            /*Store the initial priority in old_priority only if we are dealing
-              with the first donation*/
+
+            /* Store the initial priority in old_priority only if we are 
+               dealing with the first donation. */
             if (!holder->donations)
-            {
                 holder->old_priority = holder->priority;
-            } 
-            /*Creating and adding to a list a donated_priority struct
-              which knows the lock which caused the donation, the priority 
-              donated and the thread which donated.This struct will be part of 
-              a list in the thread which receives priority and it will also 
-              be part of a list of priorities (in struct lock) which will 
-              represent the priorities donated for that particular lock.*/ 
-                    
+
+            /* Creating and adding to a list a donated_priority struct
+               which knows the lock which caused the donation, the priority 
+               donated and the thread which donated.This struct will be part 
+               of a list in the thread which receives priority and it will 
+               also be part of a list of priorities (in struct lock) which 
+               will represent the priorities donated for that particular 
+               lock. */ 
             holder->priority = current->priority;
             struct donated_priority donated;
             init_donated_priority (&donated);
@@ -332,7 +338,6 @@ lock_acquire (struct lock *lock)
             current->donee = holder;
             list_insert_ordered (&lock->priorities_given, &donated.lock_elem,
                                  compare_priority_donation, NULL);
-                                 
             list_insert_ordered (&holder->priorities_list, &donated.elem,
                                  compare_priority_donation, NULL);
             holder->donations++;
@@ -344,7 +349,6 @@ lock_acquire (struct lock *lock)
               order to maintain the ordering in the list. It may seem
               inefficient,but remove is O(1) and insert_ordered will
               also be O(1) because now it has the highest priority. */
-
             struct thread *t = list_entry (e, struct thread, elem);
             t->status = THREAD_READY;
             if (e->prev == NULL || e->prev->next !=e)
@@ -383,29 +387,30 @@ lock_try_acquire (struct lock *lock)
     return success;
 }
 
-/*Function which searches for all priorities which were given to acquire that
- particular lock and deletes those priorities from the thread which received
- them.*/
+/* Function which searches for all priorities which were given to acquire that
+   particular lock and deletes those priorities from the thread which received
+   them. */
 
-void
+static void
 search_and_delete (struct list *priority_thread, struct list *priority_lock,
                    struct lock *lock, struct thread *curr)
 {
     struct list_elem *lock_elem = list_begin (priority_lock);
     struct list_elem *lock_end = list_end (priority_lock);
-    /*The first for-loop is for iterating over the priorities given because
-      of this lock*/
+    /* The first for-loop is for iterating over the priorities given because
+       of this lock. */
     for(; lock_elem != lock_end; lock_elem = list_next (lock_elem))
     {   
-        int priority_to_delete = list_entry (lock_elem, struct donated_priority,
-                                             lock_elem)->value;
+        int priority_to_delete = 
+            list_entry (lock_elem, struct donated_priority, lock_elem)->value;
         struct list_elem *t_elem = list_begin (priority_thread);
         struct list_elem *t_end = list_end (priority_thread);
-        /*We search every priority in the list kept by the receiver-thread*/
+        /* We search every priority in the list kept by the receiver-thread.*/
         for (;t_elem != t_end; t_elem = list_next (t_elem))
         {
-            /*We delete the priority if it has the value we were looking for AND
-             if it was also given because of the lock we release.*/
+            /* We delete the priority if it has the value we were looking for 
+               AND
+               if it was also given because of the lock we release.*/
             struct donated_priority *delete_donation = 
             list_entry (t_elem, struct donated_priority, elem);
             int priority_thread_to_delete = delete_donation->value;
@@ -413,7 +418,7 @@ search_and_delete (struct list *priority_thread, struct list *priority_lock,
             if (priority_thread_to_delete == priority_to_delete &&
                 lock == lock_del)
             {
-                /*We put the donors in the ready_list*/
+                /* We put the donors in the ready_list. */
                 struct thread *donor = delete_donation->donor;
                 donor->status = THREAD_READY;
                 list_remove (&donor->elem);
@@ -425,7 +430,7 @@ search_and_delete (struct list *priority_thread, struct list *priority_lock,
             }    
         }      
     }
-    /*Removing all elements from the priority_lock list*/
+    /* Removing all elements from the priority_lock list. */
     priority_lock->head.next = &priority_lock->tail;
     priority_lock->head.prev = NULL;
     priority_lock->tail.next = NULL;
@@ -443,16 +448,18 @@ lock_release (struct lock *lock)
 {
     ASSERT (lock != NULL);
     ASSERT (lock_held_by_current_thread (lock));
-    /*If we use the mlfqs scheduler or there was no donation for this lock
-      we will only do the regular lock_release.*/
+    /* If we use the mlfqs scheduler or there was no donation for this lock
+       we will only do the regular lock_release. */
     if (!thread_mlfqs && !(list_empty (&lock->priorities_given)))
     {   
         struct thread *curr = thread_current ();
         struct list *priorities = &curr->priorities_list;
         enum intr_level old_level = intr_disable ();
-        /*Description of this function above*/ 
+
+        /* Description of this function above. */ 
         search_and_delete (priorities, &lock->priorities_given,
                            lock, curr);
+
         int priority_after_release;
         if (list_empty (priorities))
         {
@@ -466,9 +473,11 @@ lock_release (struct lock *lock)
         }    
         lock->holder = NULL;
         sema_up (&lock->semaphore);
-        thread_set_priority (priority_after_release);
+
         /* If the lock priority is the first one, then the thread changes
-         * its priority to the next one. */
+           its priority to the next one. */
+        thread_set_priority (priority_after_release);
+
         intr_set_level (old_level);
         return;
     }
@@ -556,8 +565,8 @@ cond_signal (struct condition *cond, struct lock *lock UNUSED)
     ASSERT (lock != NULL);
     ASSERT (!intr_context ());
     ASSERT (lock_held_by_current_thread (lock));
-    /*We want to sort the list before waking up a thread so they will wake
-      up in the right order*/
+    /* We want to sort the list before waking up a thread so they will wake
+       up in the right order. */
     list_sort (&cond->waiters, compare_sema, NULL);
     if (!list_empty (&cond->waiters))
         sema_up (&list_entry (list_pop_front (&cond->waiters),
@@ -579,7 +588,8 @@ cond_broadcast (struct condition *cond, struct lock *lock)
     while (!list_empty (&cond->waiters))
         cond_signal (cond, lock);
 }
-/*Comparator we need for sorting the threads which are waiting on a condition*/
+/* Comparator we need for sorting the threads which are waiting 
+   on a condition. */
 bool 
 compare_sema (const struct list_elem *a, const struct list_elem *b,
               void *aux UNUSED)

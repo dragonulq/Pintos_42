@@ -54,8 +54,9 @@ static long long idle_ticks;    /* # of timer ticks spent idle. */
 static long long kernel_ticks;  /* # of timer ticks in kernel threads. */
 static long long user_ticks;    /* # of timer ticks in user programs. */
 
+static fixed_point load_avg = (fixed_point) 0; /* Initial load_avg 
+                                                  with value 0. */
 
-static fixed_point load_avg = (fixed_point) 0; /* Initial load_avg with value 0. */
 static int ready_threads = 0; /* Number of threads ready to run */
 
 /* Scheduling. */
@@ -83,14 +84,6 @@ static void update_load_avg(void);
 static void update_recent_cpu(struct thread *t, void *aux UNUSED);
 static void update_priority(struct thread *t, void *aux UNUSED);
 static void yield_if_necessary (void);
-
-bool compare_helper (const struct list_elem *a, const struct list_elem *b,
-                           void *aux); 
-bool compare_priority (const struct list_elem *a, const struct list_elem *b,
-                       void *aux); 
-
-bool compare_priority_donation (const struct list_elem *a, 
-                                const struct list_elem *b, void *aux);
 
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
@@ -134,6 +127,7 @@ thread_start (void)
 {
     /* Create the idle thread. */
     struct semaphore idle_started;
+
     sema_init (&idle_started, 0);
     thread_create ("idle", PRI_MIN, idle, &idle_started);
 
@@ -144,7 +138,7 @@ thread_start (void)
     sema_down (&idle_started);
 }
 
-/* Returns the number of threads currently in the ready list */
+/* Returns the number of threads currently in the ready list. */
 size_t
 threads_ready (void)
 {
@@ -162,43 +156,36 @@ thread_tick (int ticks)
     if (t == idle_thread)
         idle_ticks++;
 #ifdef USERPROG
-        else if (t->pagedir != NULL)
-    user_ticks++;
+        else 
+            if (t->pagedir != NULL)
+                user_ticks++;
 #endif
     else
         kernel_ticks++;
 
-    if(thread_mlfqs)
-        {
-
+    if (thread_mlfqs)
+    {
         ready_threads = threads_ready();
-
         if (t != idle_thread)
         {
             t->recent_cpu = add_fp_int(t->recent_cpu, 1);
             ready_threads++;
-
         }
-
         if (ticks % TIMER_FREQ == 0)
         {
             update_load_avg();
             thread_foreach(update_recent_cpu, NULL);
         }
-
         if (ticks % TIME_SLICE == 0)
         {
             thread_foreach(update_priority, NULL);
-
-
-            if (ticks % TIMER_FREQ == 0) {
+            if (ticks % TIMER_FREQ == 0)
                 list_sort(&ready_list, compare_priority, NULL);
-            }
             intr_yield_on_return();
         }
-
-    } else if (++thread_ticks >= TIME_SLICE)
-        intr_yield_on_return ();
+    } else 
+        if (++thread_ticks >= TIME_SLICE)
+            intr_yield_on_return ();
 }
 
 /* Prints thread statistics. */
@@ -282,10 +269,9 @@ thread_create (const char *name, int priority,
     struct thread *curr = thread_current ();
     struct list_elem *front = list_front (&ready_list);
     if (list_entry (front, struct thread, elem)->priority >= curr->priority)
-    {
-      thread_yield ();
-    }    
+        thread_yield ();
     intr_set_level (old_level);
+
     return tid;
 }
 
@@ -394,17 +380,12 @@ thread_yield (void)
 
     ASSERT (!intr_context ());
 
-
     old_level = intr_disable ();
     struct list_elem *e = &cur->elem;
     if (cur != idle_thread)
-
     {  
         if (e->prev != NULL && e->prev->next == e)
-        {
-            list_remove (e);    
-        }
-            
+            list_remove (e);
         list_insert_ordered (&ready_list, e, compare_priority, NULL);
     }
     cur->status = THREAD_READY;
@@ -436,26 +417,23 @@ thread_set_priority (int new_priority)
     struct list_elem *fst = list_begin(&ready_list);
     struct thread *curr = thread_current ();
     int highest_ready_thread = list_entry (fst, struct thread, elem)->priority;
+
     if (thread_mlfqs || curr->old_priority == -1)
     {
         curr->priority = new_priority;
-        if (highest_ready_thread > curr->priority)
-        {   
+        if (highest_ready_thread > curr->priority)   
             thread_yield ();
-        }        
-    } 
+    }
     else
     {   
         struct list_elem *begin = list_begin (&curr->priorities_list); 
-        int max_priority_received = list_entry (begin, struct donated_priority,
-                                                elem)->value;
+        int max_priority_received =
+            list_entry (begin, struct donated_priority, elem)->value;
         if (new_priority == max_priority_received)
         {
             curr->priority = new_priority;
             if (highest_ready_thread > curr->priority)
-            {   
-                thread_yield ();
-            }        
+                thread_yield ();       
             return;
         }                                            
         curr->old_priority = new_priority;
@@ -472,6 +450,7 @@ thread_get_priority (void)
 {
     int priority;
     enum intr_level old_level = intr_disable ();
+
     priority = thread_current ()->priority;
     intr_set_level (old_level);
 
@@ -482,37 +461,31 @@ thread_get_priority (void)
 void
 thread_set_nice (int nice UNUSED)
 {
+    enum intr_level old_level;
 
     if(nice > MAX_NICE) 
-    {
         nice = MAX_NICE;
-    } else if (nice < MIN_NICE) 
-    {
-        nice = MIN_NICE;
-    }
-
-    enum intr_level old_level = intr_disable();
-
+     else 
+         if (nice < MIN_NICE) 
+            nice = MIN_NICE;
+    old_level = intr_disable();
     thread_current()->nice = nice;
     update_priority(thread_current(), NULL);
     yield_if_necessary();
-
     intr_set_level(old_level);
 }
 
 
 
 static void update_priority(struct thread * t, void *aux UNUSED) {
-  int new_priority = round_to_nearest_int(sub_fp_fp(int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR),
-                                                    div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR)));
-  t->priority = new_priority < PRI_MIN ? PRI_MIN : new_priority;
+    int new_priority = 
+      round_to_nearest_int(
+              sub_fp_fp(int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR),
+              div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR))
+              );
+
+    t->priority = new_priority < PRI_MIN ? PRI_MIN : new_priority;
 }
-
-/*int get_new_priority(struct thread * t) {
-    int new_priority = int_to_fixed_point(PRI_MAX - t->nice * NICE_FACTOR) - div_fp_int(t->recent_cpu, RECENT_CPU_FACTOR);
-    return new_priority < PRI_MIN ? PRI_MIN : new_priority;
-}*/
-
 
 /* Returns the current thread's nice value. */
 int
@@ -520,8 +493,10 @@ thread_get_nice (void)
 {
     int nice;
     enum intr_level old_level = intr_disable();
+
     nice = thread_current()->nice;
     intr_set_level(old_level);
+
     return nice;
 }
 
@@ -531,8 +506,10 @@ thread_get_load_avg (void)
 {
     int average;
     enum intr_level old_level = intr_disable();
+
     average = round_to_nearest_int(mul_fp_int(load_avg, 100));
     intr_set_level(old_level);
+
     return average;
 }
 
@@ -546,10 +523,7 @@ update_load_avg()
                  mul_fp_fp(load_avg, LOAD_AVG_FACTOR),
                  mul_fp_int(READY_THREAD_FACTOR, ready_threads)
                );
-
-
 }
-
 
 /* Returns 100 times the current thread's recent_cpu value. */
 int
@@ -557,9 +531,11 @@ thread_get_recent_cpu (void)
 {
     int recent_cpu;
     enum intr_level old_level;
+
     old_level = intr_disable();
     recent_cpu = round_to_nearest_int(thread_current()->recent_cpu) * 100;
     intr_set_level(old_level);
+
     return recent_cpu;
 
 }
@@ -671,8 +647,6 @@ init_thread (struct thread *t, const char *name, int priority)
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);
     intr_set_level (old_level);
-
-
 }
 
 /* Allocates a SIZE-byte frame at the top of thread T's stack and
@@ -785,37 +759,14 @@ allocate_tid (void)
     return tid;
 }
 
-/* If the first one has a smaller waiting time it returns true, otherwise it
-   returns false */
-
-bool compare_helper(const struct list_elem *a, const struct list_elem *b, void *aux) {
-    const struct thread *t1 = list_entry(a, struct thread, waiting_elem);
-    const struct thread *t2 = list_entry(b, struct thread, waiting_elem);
-
-    return t1->wait_time < t2->wait_time;
-}
-
-/* We order the priority_list for each thread desceding according to other
- * thread's priorities. */
-
-bool compare_priority_donation(const struct list_elem *a, 
-                               const struct list_elem *b, void *aux) 
-{ 
-    const struct donated_priority *t1 = list_entry (a, struct donated_priority, 
-                                                   elem);
-    const struct donated_priority *t2 = list_entry (b, struct donated_priority, 
-                                                   elem);
-    return t1->value > t2->value;
-}
-
 static void
 yield_if_necessary (void)
 {
     ASSERT (intr_get_level () == INTR_OFF);
 
-    if (!list_empty (&ready_list)
-        && thread_current ()->priority
-           < list_entry (list_front (&ready_list), struct thread, elem)->priority)
+    if (!list_empty (&ready_list) && thread_current ()->priority
+           < list_entry (list_front (&ready_list), 
+               struct thread, elem)->priority)
     {
         if (intr_context ())
             intr_yield_on_return ();
@@ -824,16 +775,44 @@ yield_if_necessary (void)
     }
 }
 
-/*We order the list according to priorities, but if they are equal
- we also take into account if they are part of a nested donation*/
+/* If the first one has a smaller waiting time it returns true, otherwise it
+   returns false. */
+
+bool compare_helper(const struct list_elem *a, 
+                    const struct list_elem *b, void *aux UNUSED)
+{
+    const struct thread *t1 = list_entry(a, struct thread, waiting_elem);
+    const struct thread *t2 = list_entry(b, struct thread, waiting_elem);
+
+    return t1->wait_time < t2->wait_time;
+}
+
+/* We order the priority_list for each thread desceding according to other
+   thread's priorities. */
+
+bool compare_priority_donation(const struct list_elem *a, 
+                               const struct list_elem *b, void *aux UNUSED) 
+{ 
+    const struct donated_priority *t1 = 
+        list_entry (a, struct donated_priority, elem);
+    const struct donated_priority *t2 = 
+        list_entry (b, struct donated_priority, elem);
+
+    return t1->value > t2->value;
+}
+
+/* We order the list according to priorities, but if they are equal
+   we also take into account if they are part of a nested donation. */
 bool
-compare_priority (const struct list_elem *a, const struct list_elem *b, 
-                  void *aux)
+compare_priority (const struct list_elem *a, 
+                  const struct list_elem *b, void *aux UNUSED)
 {
     const struct thread *t1 = list_entry (a, struct thread, elem);
     const struct thread *t2 = list_entry (b, struct thread, elem);
+
     return t1->priority > t2->priority;
 }
+
 /* Offset of `stack' member within `struct thread'.
    Used by switch.S, which can't figure it out on its own. */
 uint32_t thread_stack_ofs = offsetof (struct thread, stack);

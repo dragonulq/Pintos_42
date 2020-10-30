@@ -3,15 +3,15 @@
 
 #include <list.h>
 #include <stdbool.h>
-//#include <threads/malloc.h>
 
 /* A counting semaphore. */
 struct semaphore
 {
     unsigned value;             /* Current value. */
     struct list waiters;        /* List of waiting threads. */
-    struct lock *lock;          /*The semaphore may be owned by a lock and if 
-                                so,a pointer to it will be useful in sema_down*/
+    struct lock *lock;          /* The semaphore may be owned by a lock and if 
+                                   so, a pointer to it will be useful 
+                                   in sema_down. */
 };
 
 void sema_init (struct semaphore *, unsigned value);
@@ -23,13 +23,12 @@ void sema_self_test (void);
 /* Lock. */
 struct lock
 {
-    struct thread *holder;      /* Thread holding lock (for debugging). */
-    struct semaphore semaphore; /* Binary semaphore controlling access. */
+    struct thread *holder;        /* Thread holding lock (for debugging). */
+    struct semaphore semaphore;   /* Binary semaphore controlling access. */
 
-    int priority_given;         /*Initialised to -1 if the lock did not*/
-                                /*cause a donation*/
-
-    struct list priorities_given; /*Priorities given to acquire this lock*/
+    int priority_given;           /* Initialised to -1 if the lock did not */
+                                  /* cause a donation. */
+    struct list priorities_given; /*Priorities given to acquire this lock. */
 
 };
 

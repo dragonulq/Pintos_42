@@ -173,12 +173,12 @@ int thread_get_load_avg (void);
 /* Helps comparing the threads by their waiting time. They are ordered
    from the smallest tot the largest waiting time. */
 
-bool compare_helper (const struct list_elem *a, const struct list_elem *b, 
-                     void *aux);
+bool compare_helper (const struct list_elem *a, 
+                     const struct list_elem *b, void *aux UNUSED);
 
 bool compare_priority_donation (const struct list_elem *a,
-                                const struct list_elem *b, void *aux);
+                                const struct list_elem *b, void *aux UNUSED);
 bool compare_priority (const struct list_elem *a,
-                       const struct list_elem *b, void *aux);
+                       const struct list_elem *b, void *aux UNUSED);
 #endif /* threads/thread.h */
 
