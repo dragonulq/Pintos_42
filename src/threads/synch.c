@@ -121,6 +121,18 @@ sema_down (struct semaphore *sema)
                 list_insert_ordered (&holder->priorities_list, &donated.elem,
                                      compare_priority_donation, NULL);
                 holder->donations++;
+                struct list_elem *e = &holder->elem;  
+                struct thread *t = list_entry (e, struct thread, elem);
+                t->status = THREAD_READY;
+                if (e->prev == NULL || e->prev->next !=e)
+                {
+                  list_insert_ordered (&ready_list, e, compare_priority, NULL);
+                }    
+                else
+                {
+                  list_remove (e);
+                  list_insert_ordered (&ready_list, e, compare_priority, NULL); 
+                }    
                 
             }        
         }        
@@ -179,7 +191,7 @@ sema_up (struct semaphore *sema)
     {
         struct list_elem *front = list_front (&ready_list);
         struct thread *curr = thread_current ();
-        if (list_entry (front, struct thread, elem)->priority > curr->priority
+       if (list_entry (front, struct thread, elem)->priority > curr->priority
             && !intr_context ())
         {
             thread_yield ();
@@ -310,21 +322,16 @@ lock_acquire (struct lock *lock)
               Also, if the owner is the initial thread, there is a chance
               it wasn't at all in the ready list.*/
             //sema_down (&ready_semaphore);  
-            struct thread *t = list_entry (e, struct thread, 
-                                           elem);
+            struct thread *t = list_entry (e, struct thread, elem);
             t->status = THREAD_READY;
-            if (e->prev == NULL || e->prev->next !=e)
-            {
-              list_insert_ordered (&ready_list, e, compare_priority, NULL);
-            }    
-            /*else if (e->prev->next != e)  
-            {   
-                list_insert_ordered (&ready_list, e, compare_priority, NULL); 
-            }*/ 
             /*We need to remove the element and insert it again, in 
               order to maintain the ordering in the list. It may seem
               inefficient,but remove is O(1) and insert_ordered will
               also be O(1) because now it has the highest priority. */
+            if (e->prev == NULL || e->prev->next !=e)
+            {
+              list_insert_ordered (&ready_list, e, compare_priority, NULL);
+            }    
             else
             {
               list_remove (e);
