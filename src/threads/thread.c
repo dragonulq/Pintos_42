@@ -319,12 +319,7 @@ thread_unblock (struct thread *t)
     //list_push_back (&ready_list, &t->elem);
     list_insert_ordered (&ready_list, &t->elem, compare_priority , NULL);
     t->status = THREAD_READY;
-    if (!list_empty (&ready_list)
-        && thread_current ()->priority
-           < list_entry (list_front (&ready_list), struct thread, elem)->priority)
-    {
-        thread_yield ();
-    }
+    
     intr_set_level (old_level);
 }
 
