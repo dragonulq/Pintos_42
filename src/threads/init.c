@@ -101,6 +101,7 @@ main (void)
 
   /* Segmentation. */
 #ifdef USERPROG
+  /*static void init_process_main (void);*/
   tss_init ();
   gdt_init ();
 #endif
@@ -277,6 +278,38 @@ parse_options (char **argv)
   return argv;
 }
 
+#define MAX_NAME_LENGTH 16
+
+static void
+init_process_main (void)
+{
+    struct thread *t = thread_current ();
+    t->process = (struct process *) malloc (sizeof (struct process)); 
+    process *p = t->process;
+    if (p == NULL)
+    {
+        printf ("MEMORY ALLOCATION FAILED!!");
+    }    
+    p->name = (char *) malloc (sizeof (MAX_NAME_LENGTH));
+    strlcpy (p->name, t->name, strlen (t->name) + 1);//+1?
+    p->pid = t->tid;
+    //process->thread = t;
+    p->next_fd_id = 2; //0 and 1 are reserved for the console
+    p->return_status = 0; //?
+    list_init (&p->child_processes);
+    list_init (&p->child_exit_status);
+    sema_init (&p->sema_load, 0);
+    p->loaded_executable = false;
+    p->parent = NULL;
+    if (list_size (&all_list))
+    {
+        p->parent = thread_current ()->process;
+    }   
+    p->is_waited_on = false; 
+    sema_init (&(p->sem_wait), 0); 
+}
+
+  
 /* Runs the task specified in ARGV[1]. */
 static void
 run_task (char **argv)
@@ -285,7 +318,9 @@ run_task (char **argv)
   
   printf ("Executing '%s':\n", task);
 #ifdef USERPROG
+  init_process_main ();
   process_wait (process_execute (task));
+  //free_process (thread_current ()->process);
 #else
   run_test (task);
 #endif

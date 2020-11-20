@@ -16,64 +16,191 @@
 #include "threads/interrupt.h"
 #include "threads/palloc.h"
 #include "threads/thread.h"
+#include "threads/malloc.h"
 #include "threads/vaddr.h"
+#include "threads/synch.h"
+#include "lib/user/syscall.h"
 
 static thread_func start_process NO_RETURN;
 static bool load (const char *cmdline, void (**eip) (void), void **esp);
+process* get_process_from_tid (tid_t tid);
+static struct thread* get_thread_from_tid (tid_t tid);
+bool is_direct_child (pid_t child_tid);
+void termination_message (int exit_status, const char *name);
+void init_pid_with_elem (pid_with_elem *pid_elem, pid_t pid);
 
 /* Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
    before process_execute() returns.  Returns the new process's
    thread id, or TID_ERROR if the thread cannot be created. */
+
 tid_t
 process_execute (const char *file_name) 
 {
-  char *fn_copy;
-  tid_t tid;
+    char *fn_copy;
+    tid_t tid;
 
-  /* Make a copy of FILE_NAME.
-     Otherwise there's a race between the caller and load(). */
-  fn_copy = palloc_get_page (0);
-  if (fn_copy == NULL)
-    return TID_ERROR;
-  strlcpy (fn_copy, file_name, PGSIZE);
+    // Make a copy of FILE_NAME.
+    // Otherwise there's a race between the caller and load(). 
+    fn_copy = palloc_get_page (0);
+    if (fn_copy == NULL)
+        return TID_ERROR;
+    //if (file_name == NULL)
+    //strlcpy(fn_copy, file_name, strlen(file_name) + 1);
+    strlcpy (fn_copy, file_name, PGSIZE);
 
-  /* Create a new thread to execute FILE_NAME. */
-  tid = thread_create (file_name, PRI_DEFAULT, start_process, fn_copy);
-  if (tid == TID_ERROR)
-    palloc_free_page (fn_copy); 
-  return tid;
+    // Create a new thread to execute FILE_NAME. /
+    char *saveptr, file_name_aux[strlen (file_name) + 1];
+    char *file_name_cpy = file_name_aux;
+    strlcpy (file_name_cpy, file_name, strlen (file_name) + 1);
+    file_name = strtok_r (file_name_cpy, " ", &saveptr);
+    sema_and_exit *exit_status = (struct sema_and_exit* ) malloc 
+                                 (sizeof (struct sema_and_exit));
+    init_sema_and_exit (exit_status, file_name);
+    enum intr_level old_level = intr_disable();
+    list_push_back (&wait_semaphore_and_exit_status, &exit_status->elem);
+    intr_set_level(old_level);
+    tid = thread_create (file_name, PRI_DEFAULT, start_process, fn_copy);
+    if (tid == TID_ERROR)
+    {
+        palloc_free_page (fn_copy);
+        return TID_ERROR;
+    }
+    sema_down (&exit_status->sema_wait);
+    process *curr = process_current ();
+    pid_with_elem *pid_elem = (pid_with_elem*) malloc (sizeof (pid_with_elem));
+    init_pid_with_elem (pid_elem, tid);
+    list_push_back (&curr->child_processes, &pid_elem->elem);     
+    if (!exit_status->loaded_executable)
+    {
+        return -1;
+    }
+    return tid;
 }
 
 /* A thread function that loads a user process and starts it
    running. */
+
 static void
 start_process (void *file_name_)
 {
-  char *file_name = file_name_;
-  struct intr_frame if_;
-  bool success;
+    char *file_name = file_name_;
+    struct intr_frame if_;
+    bool success;
+    char *token, *saveptr = NULL;
+    int argc, argv_begin;
 
-  /* Initialize interrupt frame and load executable. */
-  memset (&if_, 0, sizeof if_);
-  if_.gs = if_.fs = if_.es = if_.ds = if_.ss = SEL_UDSEG;
-  if_.cs = SEL_UCSEG;
-  if_.eflags = FLAG_IF | FLAG_MBS;
-  success = load (file_name, &if_.eip, &if_.esp);
+    // Initialize interrupt frame and load executable. /
+    memset (&if_, 0, sizeof if_);
+    if_.gs = if_.fs = if_.es = if_.ds = if_.ss = SEL_UDSEG;
+    if_.cs = SEL_UCSEG;
+    if_.eflags = FLAG_IF | FLAG_MBS;
+    char *fn_copy_argc = malloc (sizeof(char) * (strlen(file_name) + 1)), 
+         *fn_copy_argv = malloc (sizeof(char) * (strlen(file_name) + 1));
 
-  /* If load failed, quit. */
-  palloc_free_page (file_name);
-  if (!success) 
-    thread_exit ();
+    char *file_name_cpy2 = (char *) 
+                          malloc (sizeof (char) * (strlen (file_name) +1));
+    strlcpy (file_name_cpy2, file_name, strlen (file_name) + 1);                        
+    char *file_name_cpy = strtok_r (file_name_cpy2, " ", &saveptr);
+    
+    success = load (file_name_cpy, &if_.eip, &if_.esp);
+    //free (file_name_cpy2);
+    process *curr = process_current ();
 
-  /* Start the user process by simulating a return from an
-     interrupt, implemented by intr_exit (in
-     threads/intr-stubs.S).  Because intr_exit takes all of its
-     arguments on the stack in the form of a `struct intr_frame',
-     we just point the stack pointer (%esp) to our stack frame
-     and jump to it. */
-  asm volatile ("movl %0, %%esp; jmp intr_exit" : : "g" (&if_) : "memory");
-  NOT_REACHED ();
+    struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
+    struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
+    struct semaphore *sema_wait = NULL;
+    for (;e != end; e = list_next (e))
+    {
+       sema_and_exit *exit = list_entry (e, struct sema_and_exit, elem);
+       if (exit->pid == curr->pid)
+       {
+           sema_wait = &exit->sema_wait;
+           break;
+       }     
+    }
+    ASSERT (sema_wait != NULL);    
+    sema_up (sema_wait);//!!! to change
+    //palloc_free_page (file_name);
+    if (!success) 
+    {  
+        thread_exit ();
+    }
+
+    // calculating argc
+    saveptr = NULL;
+    strlcpy (fn_copy_argc, file_name, strlen (file_name) + 1);
+    argc = 0;
+    token = strtok_r (fn_copy_argc, " ", &saveptr);
+    while (token != NULL) {
+        argc++;
+        token = strtok_r(NULL, " ", &saveptr);
+    }
+    //printf("%d\n", *(int*)if_.esp);
+
+    //free (fn_copy_argc);
+
+    // parsing the given arguments and adding each one of them onto the stack
+    uint32_t *argv[argc + 1]; 
+    int i = 0;
+    saveptr = NULL;
+    strlcpy (fn_copy_argv, file_name, strlen (file_name) + 1);
+    token = strtok_r (fn_copy_argv, " ", &saveptr);
+    while (token != NULL) {
+        if_.esp -= (strlen(token) + 1);
+        memcpy (if_.esp, token, strlen(token) + 1);
+        //strlcpy ((char*) if_.esp, token, strlen(token) + 1);
+        argv[i] = if_.esp;
+        i++;
+        //printf("%s\n", *(char**)if_.esp);
+        token = strtok_r (NULL, " ", &saveptr);
+    }
+    //free (fn_copy_argv);
+
+    // aligning the address correctly
+    while ((int) if_.esp % 4 != 0)
+        if_.esp--;
+
+    // pushing the null pointer sentinel
+    if_.esp -= sizeof(int);
+    char sentinel = '\0', *ptr = &sentinel;
+    memcpy(if_.esp, ptr, sizeof(char));
+    //printf("%c\n", *(char*)if_.esp);
+
+    // pushing addresses of argv in reverse order
+    for (int j = argc-1; j >= 0; j--) {
+        if_.esp -= sizeof(int);
+        memcpy(if_.esp, &argv[j], sizeof(int));
+        //printf("%d\n", *(int*)if_.esp);
+    }
+
+    // pushing the pointer to the first argument
+    argv_begin = (int) if_.esp;
+    if_.esp -= sizeof(int);
+    memcpy (if_.esp, &argv_begin, sizeof(int));
+    //printf("%d\n", *(int*)if_.esp);
+
+    // pushing the number of arguments
+    if_.esp -= sizeof(int);
+    memcpy (if_.esp, &argc, sizeof(int));
+    //printf("%d\n", *(int*)if_.esp);
+
+    // pushing the fake return address
+    if_.esp -= 4;
+    memcpy(if_.esp, ptr, sizeof (char));
+    //printf("%c\n", *(char*)if_.esp);
+
+    //hex_dump ((uintptr_t *) if_.esp, if_.esp, PHYS_BASE-if_.esp, true);
+    /* If load failed, quit. */
+
+    /* Start the user process by simulating a return from an
+       interrupt, implemented by intr_exit (in
+       threads/intr-stubs.S).  Because intr_exit takes all of its
+       arguments on the stack in the form of a `struct intr_frame',
+       we just point the stack pointer (%esp) to our stack frame
+       and jump to it.*/
+    asm volatile ("movl %0, %%esp; jmp intr_exit" : : "g" (&if_) : "memory");
+    NOT_REACHED ();
 }
 
 /* Waits for thread TID to die and returns its exit status. 
@@ -85,23 +212,110 @@ start_process (void *file_name_)
  * 
  * This function will be implemented in task 2.
  * For now, it does nothing. */
-int
-process_wait (tid_t child_tid UNUSED) 
+
+/*static bool
+child_finished_before_wait (pid_t child_tid, int *ptr)
 {
-  return -1;
+    process *p = process_current ();
+    struct list_elem *e = list_begin (&p->child_exit_status);
+    struct list_elem *end = list_end (&p->child_exit_status);
+    for (;e != end; e = list_next (e))
+    {
+        struct exit_status *exit = list_entry (e, struct exit_status, elem);
+        if (exit->pid == child_tid)
+        {
+            *ptr = exit->exit_status;
+            list_remove (e);
+            free (exit);
+            return true;
+        }     
+    }
+    return false;    
+}  
+*/
+
+
+int
+process_wait (pid_t child_tid) 
+{ 
+    //printf("%s", "hello");
+    int result = -1;
+    if (!is_direct_child (child_tid))
+    {
+        return result;
+    }
+    struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
+    struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
+    struct semaphore *sema_wait = NULL;
+    sema_and_exit *exit_status = NULL;
+    for (; e != end; e = list_next (e))
+    {
+        exit_status = list_entry (e, sema_and_exit, elem);
+        if (exit_status->pid == child_tid)
+        {
+            bool child_has_been_waited_on = exit_status->child_waited_on;
+            if (child_has_been_waited_on)
+            {
+                return result;
+            }
+            sema_wait = &exit_status->sema_wait;
+            break;
+        }    
+    }
+    if (sema_wait != NULL)
+    {
+        sema_down (sema_wait);
+        exit_status->child_waited_on = true;    
+        result = exit_status->exit_status;
+        exit_status->parent_done_with_sema = true;
+    }    
+    return result;
+    /*int result = -1;
+    int already_finished, *ptr = &already_finished;
+    if (child_finished_before_wait (child_tid, ptr))
+    {
+        return already_finished;
+    }    
+    process *child = get_process_from_tid (child_tid);
+    if (child == NULL)
+    {
+        return -1;
+    }    
+    if(child->is_waited_on || !is_direct_child (process_current (), child))
+    {
+        return result;
+    }        
+    sema_down (&child->sem_wait);
+    process *curr = process_current ();
+    struct list child_exit_status = curr->child_exit_status;
+    struct list_elem *e = list_begin (&child_exit_status);
+    struct list_elem *end = list_end (&child_exit_status);
+    for (; e != end; e = list_next (e))
+    {
+        struct exit_status *exit = list_entry (e, struct exit_status, elem);
+        if (exit->pid == child_tid)
+        {
+            result = exit->exit_status;
+            list_remove (e);
+            free (exit);
+            break;
+        }  
+    }    
+    return result;*/
 }
 
 /* Free the current process's resources. */
+
 void
 process_exit (void)
 {
-  struct thread *cur = thread_current ();
-  uint32_t *pd;
-
-  /* Destroy the current process's page directory and switch back
+    struct thread *cur = thread_current ();
+    uint32_t *pd;
+    /* Destroy the current process's page directory and switch back
      to the kernel-only page directory. */
-  pd = cur->pagedir;
-  if (pd != NULL) 
+
+    pd = cur->pagedir;
+    if (pd != NULL) 
     {
       /* Correct ordering here is crucial.  We must set
          cur->pagedir to NULL before switching page directories,
@@ -110,15 +324,66 @@ process_exit (void)
          directory before destroying the process's page
          directory, or our active page directory will be one
          that's been freed (and cleared). */
-      cur->pagedir = NULL;
-      pagedir_activate (NULL);
-      pagedir_destroy (pd);
+
+        cur->pagedir = NULL;
+        pagedir_activate (NULL);
+        pagedir_destroy (pd);
     }
+
+    /*Doesn't need any synchronization because we don't modify the structure
+      of the list and we also only read and write to a specific element to 
+      which we know no other process is going to write to(except for the parent
+      process, but that is synchronized with sema_wait)*/
+
+    process *curr = process_current ();
+    struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
+    struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
+    for (; e != end; e = list_next (e))
+    {
+        sema_and_exit *exit_status = list_entry (e, sema_and_exit, elem);
+        if (exit_status->pid == curr->pid)
+        {
+            exit_status->child_done_with_sema = true;
+            exit_status->exit_status = curr->return_status;
+            termination_message (exit_status->exit_status, curr->name);
+            free_process (curr);
+            sema_up (&exit_status->sema_wait);
+            return;
+        }    
+    }
+    ASSERT (false);
+    //free_process (curr);     
+
+
+    /* we need to synch this */
+    /*process *curr = process_current ();
+    enum intr_level old_level = intr_disable ();
+    struct list *children = &(curr->parent->child_processes);
+    struct list_elem *start = list_begin (children);
+    struct list_elem *end = list_end (children);
+    struct list *list = &(process_current ()->parent->child_exit_status);
+    struct exit_status *exit_status = (struct exit_status*) 
+                                       malloc (sizeof (struct exit_status));
+    list_push_back (list, &exit_status->elem); 
+    for (;start != end; start = list_next(start))
+    {
+      process *child_process = list_entry (start, process, elem);
+      if (child_process == curr)
+      {
+        list_remove (&child_process->elem);
+        termination_message (curr->return_status, curr->name);
+        sema_up (&child_process->sem_wait);
+        break;
+      }
+    }
+    intr_set_level (old_level);
+    free_process (curr);*/
 }
 
 /* Sets up the CPU for running user code in the current
    thread.
    This function is called on every context switch. */
+
 void
 process_activate (void)
 {
@@ -131,6 +396,38 @@ process_activate (void)
      interrupts. */
   tss_update ();
 }
+
+void
+free_process (process *p)
+{
+   /* struct list_elem *e = list_begin (&p->child_processes);
+    struct list_elem *end = list_end (&p->child_processes);
+    for (; e != end ; e = list_next (e))
+    {
+        pid_with_elem *pid = list_entry (e, struct pid_with_elem, elem);
+        free (pid);
+    }*/
+    while (!list_empty (&p->child_processes))
+    {
+      struct list_elem *e = list_pop_front (&p->child_processes);
+      free (list_entry (e, struct pid_with_elem, elem));
+    }
+    free (p->name);
+    free (p);    
+} 
+
+void
+termination_message (int exit_status, const char *name)
+{
+    printf ("%s: exit(%d)\n", name, exit_status);
+}
+
+void
+init_pid_with_elem (pid_with_elem *pid_elem, pid_t pid)
+{
+    pid_elem->pid = pid; 
+}    
+
 
 /* We load ELF binaries.  The following definitions are taken
    from the ELF specification, [ELF1], more-or-less verbatim.  */
@@ -449,6 +746,7 @@ setup_stack (void **esp)
       else
         palloc_free_page (kpage);
     }
+
   return success;
 }
 
@@ -471,3 +769,108 @@ install_page (void *upage, void *kpage, bool writable)
   return (pagedir_get_page (t->pagedir, upage) == NULL
           && pagedir_set_page (t->pagedir, upage, kpage, writable));
 }
+
+process*
+process_current (void)
+{
+    return thread_current ()->process;      
+}
+
+process*
+get_process_from_tid (tid_t tid)
+{
+    process *result = NULL;
+    enum intr_level old_level = intr_disable ();
+    struct list_elem *e = list_begin (&all_list);
+    struct list_elem *end = list_end (&all_list);
+    for (;e != end; e = list_next (e))
+    {
+        struct thread *t = list_entry (e, struct thread, allelem);
+        if (t->tid == tid)
+        {
+            result = t->process;
+            break;
+        }    
+    }    
+    intr_set_level (old_level);// maybe a lock instead 
+    return result;
+}    
+
+#define MAX_NAME_LENGTH 16
+/*Not finished*/
+void
+init_process (process **p, pid_t pid)
+{
+    *p = (struct process* ) malloc (sizeof (struct process));
+    struct thread *t = get_thread_from_tid (pid);
+    (*p)->pid = pid;
+    (*p)->name = (char* ) malloc (sizeof (MAX_NAME_LENGTH));
+    strlcpy ((*p)->name, t->name, strlen (t->name) + 1);//+1?
+    //process->thread = t;
+    (*p)-> next_fd_id = 2; //0 and 1 are reserved for the console
+    (*p)->return_status = 0; //?
+    list_init (&(*p)->child_processes);
+    list_init (&(*p)->child_exit_status);
+    sema_init (&(*p)->sema_load, 0);
+    (*p)->loaded_executable = false;
+    (*p)->parent = NULL;
+    struct thread *curr = thread_current ();   
+    if (list_size (&all_list))
+    {
+        (*p)->parent = curr->process;
+    }
+    //process *child = get_process_from_tid (tid);
+    list_push_back (&(process_current ()->child_processes), &(*p)->elem);     
+    (*p)->is_waited_on = false; 
+    sema_init(&((*p)->sem_wait), 0); 
+}
+
+void
+init_sema_and_exit (sema_and_exit *exit_status, const char *name)
+{
+    exit_status->pid = allocate_tid ();
+    exit_status->exit_status = 0;
+    sema_init (&exit_status->sema_wait, 0);
+    exit_status->parent_done_with_sema = false;
+    exit_status->child_done_with_sema = false;     
+    exit_status->child_waited_on = false;
+    exit_status->loaded_executable = false;
+    exit_status->name = (char*) malloc (sizeof (char) * (strlen (name) + 1));
+    strlcpy (exit_status->name, name, strlen (name) + 1);
+}  
+
+bool 
+is_direct_child (pid_t child_tid)
+{
+    process *curr = process_current ();
+    struct list_elem *e = list_begin (&curr->child_processes);
+    struct list_elem *end = list_end (&curr->child_processes);
+    for (;e != end; e = list_next (e)) 
+    {
+        pid_with_elem *pid = list_entry (e, struct pid_with_elem, elem);
+        if (pid->pid == child_tid)
+        {     
+            return true;
+        }  
+    }
+    return false;
+}
+
+struct thread*
+get_thread_from_tid (pid_t pid)
+{
+    enum intr_level old_level = intr_disable ();//Lock
+    struct list_elem *e = list_begin (&all_list);
+    struct list_elem *end = list_end (&all_list);
+    struct thread *t = NULL;
+    for (; e != end; e = list_next (e))
+    {
+        t = list_entry (e, struct thread, allelem);
+        if (t->tid == pid) 
+        {
+            break;
+        }    
+    }    
+    intr_set_level (old_level);
+    return t;
+}  

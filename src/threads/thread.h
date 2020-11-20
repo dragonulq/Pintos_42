@@ -7,6 +7,8 @@
 #include "threads/synch.h"
 #include "threads/fixed_point.h"
 #include "devices/timer.h"
+#include "userprog/process.h"
+
 
 /* States in a thread's life cycle. */
 enum thread_status
@@ -112,10 +114,12 @@ struct thread
     struct list priorities_list;     
     struct thread *donee;               /*Pointer to the donee thread*/
 
-#ifdef USERPROG
+// #ifdef USERPROG
     /* Owned by userprog/process.c. */
     uint32_t *pagedir;                  /* Page directory. */
-#endif
+    process *process;
+    struct list file_descriptors;
+// #endif
 
     /* Owned by thread.c. */
     unsigned magic;                     /* Detects stack overflow. */
@@ -134,10 +138,14 @@ struct donated_priority {
 /* If false (default), use round-robin scheduler.
    If true, use multi-level feedback queue scheduler.
    Controlled by kernel command-line option "mlfqs". */
+
 extern bool thread_mlfqs;
 extern struct semaphore ready_semaphore;
 extern struct list ready_list;
+extern struct list all_list;
+extern struct list wait_semaphore_and_exit_status;
 
+tid_t allocate_tid (void);
 void thread_init (void);
 void thread_start (void);
 size_t threads_ready(void);

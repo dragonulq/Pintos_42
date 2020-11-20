@@ -27,7 +27,10 @@ struct list ready_list;
 
 /* List of all processes.  Processes are added to this list
    when they are first scheduled and removed when they exit. */
-static struct list all_list;
+struct list all_list;
+
+/*List which helps us in synchronizing wait() and retrieving exit status*/
+struct list wait_semaphore_and_exit_status;
 
 /* Idle thread. */
 static struct thread *idle_thread;
@@ -73,17 +76,19 @@ static void kernel_thread (thread_func *, void *aux);
 static void idle (void *aux UNUSED);
 static struct thread *running_thread (void);
 static struct thread *next_thread_to_run (void);
-static void init_thread (struct thread *, const char *name, int priority);
+static void init_thread (struct thread *, const char *name, int priority,
+                                                                 tid_t tid);
 static bool is_thread (struct thread *) UNUSED;
 static void *alloc_frame (struct thread *, size_t size);
 static void schedule (void);
 void thread_schedule_tail (struct thread *prev);
-static tid_t allocate_tid (void);
+tid_t allocate_tid (void);
 
 static void update_load_avg(void);
 static void update_recent_cpu(struct thread *t, void *aux UNUSED);
 static void update_priority(struct thread *t, void *aux UNUSED);
 static void yield_if_necessary (void);
+static tid_t search_in_exit_status (const char *name);
 
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
@@ -106,11 +111,12 @@ thread_init (void)
     lock_init (&tid_lock);
     list_init (&ready_list);
     list_init (&all_list);
+    list_init (&wait_semaphore_and_exit_status);
     sema_init (&ready_semaphore,1);
 
     /* Set up a thread structure for the running thread. */
     initial_thread = running_thread ();
-    init_thread (initial_thread, "main", PRI_DEFAULT);
+    init_thread (initial_thread, "main", PRI_DEFAULT, 1);
 
     initial_thread->nice = 0;
     initial_thread->recent_cpu = 0;
@@ -219,6 +225,7 @@ thread_print_stats (void)
    The code provided sets the new thread's `priority' member to
    PRIORITY, but no actual priority scheduling is implemented.
    Priority scheduling is the goal of Problem 1-3. */
+
 tid_t
 thread_create (const char *name, int priority,
                thread_func *function, void *aux)
@@ -238,9 +245,17 @@ thread_create (const char *name, int priority,
         return TID_ERROR;
 
     /* Initialize thread. */
-    init_thread (t, name, priority);
-    tid = t->tid = allocate_tid ();
-
+    if (!strcmp ("idle",name) )
+    {
+        tid = allocate_tid ();
+    }
+    else
+    {
+        tid = search_in_exit_status (name);
+        ASSERT (tid != -1);
+    }        
+    init_thread (t, name, priority, tid);
+    t->tid = tid;
     /* Prepare thread for first run by initializing its stack.
        Do this atomically so intermediate values for the 'stack'
        member cannot be observed. */
@@ -646,8 +661,9 @@ is_thread (struct thread *t)
 
 /* Does basic initialization of T as a blocked thread named
    NAME. */
+
 static void
-init_thread (struct thread *t, const char *name, int priority)
+init_thread (struct thread *t, const char *name, int priority, tid_t tid)
 {
     enum intr_level old_level;
 
@@ -666,12 +682,15 @@ init_thread (struct thread *t, const char *name, int priority)
     t->magic = THREAD_MAGIC;
     t->donee = NULL;
     list_init (&t->priorities_list);
-
+    list_init (&t->file_descriptors);
     sema_init (&t->sem, 0);  /* Init the semaphore in the DOWN state */
-
     old_level = intr_disable ();
     list_push_back (&all_list, &t->allelem);
     intr_set_level (old_level);
+    if (t != initial_thread && strcmp ("idle", name))
+    {
+        init_process (&t->process, tid);
+    }    
 }
 
 /* Allocates a SIZE-byte frame at the top of thread T's stack and
@@ -771,7 +790,7 @@ schedule (void)
 }
 
 /* Returns a tid to use for a new thread. */
-static tid_t
+tid_t
 allocate_tid (void)
 {
     static tid_t next_tid = 1;
@@ -839,6 +858,22 @@ compare_priority (const struct list_elem *a,
 
     return t1->priority > t2->priority;
 }
+
+static tid_t
+search_in_exit_status (const char *name)
+{
+    struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
+    struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
+    for (; e != end; e = list_next (e))
+    {
+       sema_and_exit *exit = list_entry (e, struct sema_and_exit, elem);
+       if (!strcmp (name,exit->name))
+       {
+           return exit->pid;
+       }    
+    }
+    return -1;    
+}  
 
 /* Offset of `stack' member within `struct thread'.
    Used by switch.S, which can't figure it out on its own. */
