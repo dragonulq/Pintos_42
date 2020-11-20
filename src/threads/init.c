@@ -291,11 +291,10 @@ init_process_main (void)
         printf ("MEMORY ALLOCATION FAILED!!");
     }    
     p->name = (char *) malloc (sizeof (MAX_NAME_LENGTH));
-    strlcpy (p->name, t->name, strlen (t->name) + 1);//+1?
+    strlcpy (p->name, t->name, strlen (t->name) + 1);
     p->pid = t->tid;
-    //process->thread = t;
-    p->next_fd_id = 2; //0 and 1 are reserved for the console
-    p->return_status = 0; //?
+    p->next_fd_id = 2;
+    p->return_status = 0;
     list_init (&p->child_processes);
     list_init (&p->child_exit_status);
     p->loaded_executable = false;
@@ -307,7 +306,6 @@ init_process_main (void)
     p->is_waited_on = false; 
     sema_init (&(p->sem_wait), 0); 
 }
-
   
 /* Runs the task specified in ARGV[1]. */
 static void
@@ -319,7 +317,6 @@ run_task (char **argv)
 #ifdef USERPROG
   init_process_main ();
   process_wait (process_execute (task));
-  //free_process (thread_current ()->process);
 #else
   run_test (task);
 #endif

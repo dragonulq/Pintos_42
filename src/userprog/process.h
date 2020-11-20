@@ -3,20 +3,14 @@
 #include <stdbool.h>
 #include <list.h>
 #include "threads/synch.h"
+#include "filesys/file.h"
 
 typedef int pid_t;
-
-/*struct exit_status {
-    int exit_status;
-    pid_t pid;
-    struct list_elem elem;
-};*/  
 
 typedef struct process
 {
     pid_t pid;
     char *name;
-    //struct thread *thread;
     int next_fd_id;
     int return_status;
     struct list child_processes;
@@ -25,7 +19,8 @@ typedef struct process
     bool loaded_executable;
     bool is_waited_on;
     struct semaphore sem_wait;
-    struct list child_exit_status; 
+    struct list child_exit_status;
+    file *executable; 
 }process;
 
 typedef struct sema_and_exit {
@@ -57,4 +52,4 @@ process* get_process_from_tid (pid_t pid);
 void init_sema_and_exit (sema_and_exit *exit_status, const char *name);
 void free_process (process *process);
 
-#endif /* userprog/process.h */
+#endif 

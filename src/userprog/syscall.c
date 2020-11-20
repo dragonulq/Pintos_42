@@ -25,19 +25,19 @@ typedef struct system_call {
     int argc;
 }system_call;
 
-static void halt (int *arg_ptr, struct intr_frame *f/* static void*/);
-static void exit (int *arg_ptr , struct intr_frame *f    /*int status*/);
-static void exec (int *arg_ptr , struct intr_frame *f    /*const char *cmd_line*/);
-static void wait (int *arg_ptr , struct intr_frame *f    /* pid_t pid*/);
-static void create (int *arg_ptr , struct intr_frame *f    /* const char *file, unsigned initial_size*/);
-static void remove (int *arg_ptr , struct intr_frame *f    /*const char *file*/);
-static void open (int *arg_ptr , struct intr_frame *f    /*const char *file*/);
-static void filesize (int *arg_ptr , struct intr_frame *f    /*int fd*/);
-static void read (int *arg_ptr , struct intr_frame *f    /*int fd, static void *buffer, unsigned size*/);
-static void write (int *arg_ptr , struct intr_frame *f    /*int fd, const static void *buffer, unsigned size*/);
-static void seek (int *arg_ptr , struct intr_frame *f    /*int fd, unsigned position*/);
-static void tell (int *arg_ptr , struct intr_frame *f    /*int fd*/);
-static void close (int *arg_ptr , struct intr_frame *f    /*int fd*/);
+static void halt (int *arg_ptr, struct intr_frame *f);
+static void exit (int *arg_ptr , struct intr_frame *f);
+static void exec (int *arg_ptr , struct intr_frame *f);
+static void wait (int *arg_ptr , struct intr_frame *f);
+static void create (int *arg_ptr , struct intr_frame *f);
+static void remove (int *arg_ptr , struct intr_frame *f);
+static void open (int *arg_ptr , struct intr_frame *f);
+static void filesize (int *arg_ptr , struct intr_frame *f);
+static void read (int *arg_ptr , struct intr_frame *f);
+static void write (int *arg_ptr , struct intr_frame *f);
+static void seek (int *arg_ptr , struct intr_frame *f);
+static void tell (int *arg_ptr , struct intr_frame *f);
+static void close (int *arg_ptr , struct intr_frame *f);
 
 void check_ptr (const void* vaddr);
 void check_str (const void *str);
@@ -82,22 +82,19 @@ get_args (int *args, struct intr_frame *f)
     {
         int32_t* arg_pos = (int32_t *) f->esp + i + 1;
         check_ptr (arg_pos);
-        args[i] =  (void *) *(arg_pos);
+        args[i] = *(arg_pos);
     }
 
 }
-/*Might need to rewrite the dereferencing*/
+
 static void
 syscall_handler (struct intr_frame *f)
 {
-
     check_ptr (f->esp);
     int *arg_ptr = (int *) malloc (MAX_ARGC);
     get_args (arg_ptr, f);
     int system_call_no = *((int *) (f->esp));
     system_calls[system_call_no].func (arg_ptr, f);
-    //func (arg_ptr);
-    //free (arg_ptr);
 }
 
 static void
@@ -114,18 +111,17 @@ exit (int *arg_ptr, struct intr_frame *f UNUSED)
     thread_exit ();
 }
 
-
 void
 filesys_lock (void)
 {
-    if(file_lock.holder != thread_current ())
+    if (file_lock.holder != thread_current ())
         lock_acquire (&file_lock);
 }
 
 void
 filesys_unlock (void)
 {
-    if(file_lock.holder == thread_current ())
+    if (file_lock.holder == thread_current ())
         lock_release (&file_lock);
 }
 
@@ -135,22 +131,19 @@ exec (int *arg_ptr, struct intr_frame *f)
     char *cmd_line = *((char **) arg_ptr);
     check_str(cmd_line);
     check_page_ptr(cmd_line);
-    filesys_lock ();
     pid_t pid = process_execute (cmd_line);
-    filesys_unlock ();
     f->eax = pid;
 }
 
 static void
 wait (int *arg_ptr, struct intr_frame *f)
 {
-    //check..
     pid_t pid = *arg_ptr;
     f->eax = process_wait (pid);
 }
 
 static void
-create (/*const char *file, unsigned initial_size*/int *arg_ptr, struct intr_frame *f)
+create (int *arg_ptr, struct intr_frame *f)
 {
     char *file = *((char **) arg_ptr);
     unsigned initial_size = *((unsigned *) (arg_ptr + 1));
@@ -162,9 +155,8 @@ create (/*const char *file, unsigned initial_size*/int *arg_ptr, struct intr_fra
     f->eax = result;
 }
 
-/*Not finished*/
 static void
-remove (/*const char *file*/int *arg_ptr , struct intr_frame *f    )
+remove (int *arg_ptr , struct intr_frame *f)
 {
     char *file = *((char **) arg_ptr);
     check_str(file);
@@ -176,7 +168,7 @@ remove (/*const char *file*/int *arg_ptr , struct intr_frame *f    )
 }
 
 static void
-filesize (int *arg_ptr , struct intr_frame *f    )
+filesize (int *arg_ptr, struct intr_frame *f)
 {
     int fd = *arg_ptr;
     filesys_lock ();
@@ -184,7 +176,7 @@ filesize (int *arg_ptr , struct intr_frame *f    )
     if (file == NULL)
     {
         filesys_unlock ();
-        f->eax = -1;//Default error code?
+        f->eax = -1;
         return;
     }
     int result = file_length (file);
@@ -193,7 +185,7 @@ filesize (int *arg_ptr , struct intr_frame *f    )
 }
 
 static void
-open (/*const char *file*/int *arg_ptr , struct intr_frame *f    )
+open (int *arg_ptr , struct intr_frame *f)
 {
     char *file = *((char **) arg_ptr);
     check_str(file);
@@ -221,9 +213,8 @@ open (/*const char *file*/int *arg_ptr , struct intr_frame *f    )
     f->eax = result;
 }
 
-/*Might not be finished*/
 static void
-read (int *arg_ptr/*int fd, void *buffer, unsigned size*/ , struct intr_frame *f    )
+read (int *arg_ptr, struct intr_frame *f    )
 {
     int fd = *arg_ptr;
     char *buffer = *((char **) (arg_ptr + 1));
@@ -234,12 +225,9 @@ read (int *arg_ptr/*int fd, void *buffer, unsigned size*/ , struct intr_frame *f
     file *file = get_file_from_descriptor (fd);
     int error = -1;
     if (file == NULL)
-    {
         exit (&error, NULL);
-    }    
     if (fd == STDIN_FILENO)
     {
-        //char *buffer_aux = (char*) buffer;
         int idx = 0;
         while (size--)
         {
@@ -250,7 +238,7 @@ read (int *arg_ptr/*int fd, void *buffer, unsigned size*/ , struct intr_frame *f
     }
     else
     {
-        filesys_lock (); //lock only when not reading from console?
+        filesys_lock (); 
         bytes_read = file_read (file, buffer, size);
         filesys_unlock ();
     }
@@ -258,7 +246,7 @@ read (int *arg_ptr/*int fd, void *buffer, unsigned size*/ , struct intr_frame *f
 }
 
 static void
-write (int *arg_ptr/*int fd, const void *buffer, unsigned size*/ , struct intr_frame *f    )
+write (int *arg_ptr, struct intr_frame *f)
 {
     int fd = *arg_ptr;
     char *buffer = *((char **) (arg_ptr + 1));
@@ -272,9 +260,7 @@ write (int *arg_ptr/*int fd, const void *buffer, unsigned size*/ , struct intr_f
         file *file = get_file_from_descriptor (fd);
         int error = -1;
         if (file == NULL)
-        {
             exit (&error, NULL);
-        }    
         bytes_written = file_write (file, buffer, size);
         filesys_unlock ();
     }
@@ -288,7 +274,7 @@ write (int *arg_ptr/*int fd, const void *buffer, unsigned size*/ , struct intr_f
 }
 
 static void
-seek (/*int fd, unsigned position*/int *arg_ptr, struct intr_frame *f UNUSED)
+seek (int *arg_ptr, struct intr_frame *f UNUSED)
 {
     int fd = *arg_ptr;
     unsigned position = *((unsigned *) (arg_ptr + 1));
@@ -299,7 +285,7 @@ seek (/*int fd, unsigned position*/int *arg_ptr, struct intr_frame *f UNUSED)
 }
 
 static void
-tell (int *arg_ptr/*int fd*/ , struct intr_frame *f    )
+tell (int *arg_ptr, struct intr_frame *f    )
 {
     int fd = *arg_ptr;
     filesys_lock ();
@@ -310,7 +296,7 @@ tell (int *arg_ptr/*int fd*/ , struct intr_frame *f    )
 }
 
 static void
-close (/*int fd*/int *arg_ptr , struct intr_frame *f UNUSED)
+close (int *arg_ptr , struct intr_frame *f UNUSED)
 {
     int fd = *arg_ptr;
     struct thread *curr = thread_current ();
@@ -382,18 +368,12 @@ check_buffer(const void* buffer, unsigned size)
     }
 }
 
-
-
-
-
 file*
 get_file_from_descriptor (int fd)
 {
-
     struct thread *curr = thread_current ();
     struct list_elem *e = list_begin (&curr->file_descriptors);
     file_descriptor *descriptor;
-    /*Finding the file descriptor in the thread's list*/
 
     for (; e != list_end (&curr->file_descriptors); e = list_next (e))
     {
@@ -402,7 +382,6 @@ get_file_from_descriptor (int fd)
         if (value == fd)
             return descriptor->file;
     }
-    //PANIC ("No file for this descriptor!\n");//?
     return NULL;
 }      
 

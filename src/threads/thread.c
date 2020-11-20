@@ -32,11 +32,12 @@ struct list all_list;
 /*List which helps us in synchronizing wait() and retrieving exit status*/
 struct list wait_semaphore_and_exit_status;
 
+struct lock exit_handler_lock;
 /* Idle thread. */
 static struct thread *idle_thread;
 
 /* Initial thread, the thread running init.c:main(). */
-static struct thread *initial_thread;
+struct thread *initial_thread;
 
 /* Lock used by allocate_tid(). */
 static struct lock tid_lock;
@@ -112,6 +113,7 @@ thread_init (void)
     list_init (&ready_list);
     list_init (&all_list);
     list_init (&wait_semaphore_and_exit_status);
+    lock_init (&exit_handler_lock);
     sema_init (&ready_semaphore,1);
 
     /* Set up a thread structure for the running thread. */
@@ -551,9 +553,7 @@ thread_get_load_avg (void)
     return average;
 }
 
-
-
-/*Updates the value of load_avg*/
+/* Updates the value of load_avg. */
 static void
 update_load_avg ()
 {

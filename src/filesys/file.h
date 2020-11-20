@@ -10,7 +10,8 @@ typedef struct file
 {                                                                             
     struct inode *inode;        /* File's inode. */                             
     off_t pos;                  /* Current position. */                         
-    bool deny_write;            /* Has file_deny_write() been called? */        
+    bool deny_write;
+    bool is_being_executed;     /* Has file_deny_write() been called? */        
 }file;
 
 struct inode;

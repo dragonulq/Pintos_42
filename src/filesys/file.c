@@ -4,14 +4,6 @@
 #include "threads/malloc.h"
 
 
-/* An open file. */
-// typedef struct file 
-//   {
-//     struct inode *inode;        /* File's inode. */
-//     off_t pos;                  /* Current position. */
-//     bool deny_write;            /* Has file_deny_write() been called? */
-//   }file;
-
 /* Opens a file for the given INODE, of which it takes ownership,
    and returns the new file.  Returns a null pointer if an
    allocation fails or if INODE is null. */
@@ -24,6 +16,10 @@ file_open (struct inode *inode)
       file->inode = inode;
       file->pos = 0;
       file->deny_write = false;
+      if (file->is_being_executed)
+      {
+          file->deny_write = true;
+      }    
       return file;
     }
   else
@@ -48,7 +44,10 @@ file_close (struct file *file)
 {
   if (file != NULL)
     {
-      file_allow_write (file);
+      if (!file->is_being_executed)
+      {
+          file_allow_write (file);
+      }    
       inode_close (file->inode);
       free (file); 
     }
