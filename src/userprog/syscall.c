@@ -40,8 +40,10 @@ static void tell (int *arg_ptr , struct intr_frame *f    /*int fd*/);
 static void close (int *arg_ptr , struct intr_frame *f    /*int fd*/);
 
 void check_ptr (const void* vaddr);
-void check_str (const char *str);
+void check_str (const void *str);
 void check_buffer (const void* buffer, unsigned size);
+void check_page_ptr(const void *vaddr);
+int get_page_ptr(const void *vaddr);
 
 static const system_call system_calls[] = {
         {"halt" , halt , 0},
@@ -88,8 +90,7 @@ get_args (int *args, struct intr_frame *f)
 static void
 syscall_handler (struct intr_frame *f)
 {
-    /*check pointer*/
-    //check_ptr (f);
+
     check_ptr (f->esp);
     int *arg_ptr = (int *) malloc (MAX_ARGC);
     get_args (arg_ptr, f);
@@ -133,6 +134,7 @@ exec (int *arg_ptr, struct intr_frame *f)
 {
     char *cmd_line = *((char **) arg_ptr);
     check_str(cmd_line);
+    check_page_ptr(cmd_line);
     filesys_lock ();
     pid_t pid = process_execute (cmd_line);
     filesys_unlock ();
@@ -153,6 +155,7 @@ create (/*const char *file, unsigned initial_size*/int *arg_ptr, struct intr_fra
     char *file = *((char **) arg_ptr);
     unsigned initial_size = *((unsigned *) (arg_ptr + 1));
     check_str(file);
+    check_page_ptr(file);
     filesys_lock ();
     bool result = filesys_create (file, initial_size);
     filesys_unlock ();
@@ -165,6 +168,7 @@ remove (/*const char *file*/int *arg_ptr , struct intr_frame *f    )
 {
     char *file = *((char **) arg_ptr);
     check_str(file);
+    check_page_ptr(file);
     filesys_lock ();
     bool result = filesys_remove (file);
     filesys_unlock ();
@@ -193,6 +197,7 @@ open (/*const char *file*/int *arg_ptr , struct intr_frame *f    )
 {
     char *file = *((char **) arg_ptr);
     check_str(file);
+    check_page_ptr(file);
     int result = -1;
     filesys_lock ();
     struct file *opened = filesys_open (file);
@@ -224,8 +229,14 @@ read (int *arg_ptr/*int fd, void *buffer, unsigned size*/ , struct intr_frame *f
     char *buffer = *((char **) (arg_ptr + 1));
     unsigned size = *((unsigned *) (arg_ptr + 2));
     check_buffer(buffer, size);
+    check_page_ptr(buffer);
     int bytes_read = -1;
     file *file = get_file_from_descriptor (fd);
+    int error = -1;
+    if (file == NULL)
+    {
+        exit (&error, NULL);
+    }    
     if (fd == STDIN_FILENO)
     {
         //char *buffer_aux = (char*) buffer;
@@ -253,11 +264,17 @@ write (int *arg_ptr/*int fd, const void *buffer, unsigned size*/ , struct intr_f
     char *buffer = *((char **) (arg_ptr + 1));
     unsigned size = *((unsigned *) (arg_ptr + 2));
     check_buffer(buffer, size);
+    check_page_ptr(buffer);
     uint32_t bytes_written = 0;
     if (fd != STDOUT_FILENO)
     {
         filesys_lock ();
         file *file = get_file_from_descriptor (fd);
+        int error = -1;
+        if (file == NULL)
+        {
+            exit (&error, NULL);
+        }    
         bytes_written = file_write (file, buffer, size);
         filesys_unlock ();
     }
@@ -267,7 +284,7 @@ write (int *arg_ptr/*int fd, const void *buffer, unsigned size*/ , struct intr_f
         char *console = (char*) buffer;
         putbuf (console, size);
     }
-    //f->eax = bytes_written;
+    f->eax = bytes_written;
 }
 
 static void
@@ -318,59 +335,40 @@ void
 check_ptr (const void *vaddr)
 {
     int error = -1;
-    if (!is_user_vaddr(vaddr))
+    if (!is_user_vaddr(vaddr) || vaddr < ((void *) 0x08048000))
     {
         exit (&error, NULL);
     }
-    /*void *ptr = pagedir_get_page (thread_current ()->pagedir, vaddr);
+
+}
+
+void
+check_str (const void* str)
+{
+    for (; * (char *) get_page_ptr(str) != 0; str = (char *) str + 1);
+}
+
+int
+get_page_ptr(const void *vaddr)
+{
+    int error = -1;
+    void *ptr = pagedir_get_page(thread_current()->pagedir, vaddr);
     if (!ptr)
     {
         exit (&error, NULL);
-    }*/
-}
-/*
-void
-check_str (const char *str)
-{
-    while (is_user_vaddr (str)
-           && pagedir_get_page(thread_current ()->pagedir, str) != NULL)
-    {
-        while ((uintptr_t) str % PGSIZE != 0)
-        {
-            if (*str == '\0')
-            {
-                return;
-            }
-            str++;
-        }
-        str++;
     }
-
-   // exit (-1);
-}*/
+    return (int)ptr;
+}
 
 void
-check_str (const char *str)
+check_page_ptr(const void *vaddr)
 {
     int error = -1;
-    while (is_user_vaddr (str))
+    void *ptr = pagedir_get_page(thread_current()->pagedir, vaddr);
+    if (!ptr)
     {
-        void *ptr = pagedir_get_page (thread_current ()->pagedir, str);
-        if (!ptr)
-        {
-            exit (&error, NULL);
-        }
-        while ((uintptr_t) str % PGSIZE != 0)
-        {
-            if (*str == '\0')
-            {
-                return;
-            }
-            str++;
-        }
-        str++;
+        exit (&error, NULL);
     }
-    exit (&error, NULL);
 }
 
 void
@@ -383,6 +381,10 @@ check_buffer(const void* buffer, unsigned size)
         buff++;
     }
 }
+
+
+
+
 
 file*
 get_file_from_descriptor (int fd)
@@ -400,7 +402,7 @@ get_file_from_descriptor (int fd)
         if (value == fd)
             return descriptor->file;
     }
-    PANIC ("No file for this descriptor!\n");//?
+    //PANIC ("No file for this descriptor!\n");//?
     return NULL;
 }      
 

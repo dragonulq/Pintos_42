@@ -23,7 +23,6 @@ typedef struct process
     struct list_elem elem;
     struct process *parent;
     bool loaded_executable;
-    struct semaphore sema_load;
     bool is_waited_on;
     struct semaphore sem_wait;
     struct list child_exit_status; 
@@ -35,6 +34,7 @@ typedef struct sema_and_exit {
     char *name;
     struct list_elem elem;
     struct semaphore sema_wait;
+    struct semaphore sema_load;
     bool parent_done_with_sema;
     bool child_done_with_sema; 
     bool child_waited_on;

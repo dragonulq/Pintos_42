@@ -309,60 +309,62 @@ lock_acquire (struct lock *lock)
 
     struct thread *current = thread_current ();  
     struct thread *holder = lock->holder;
+    if (!thread_mlfqs)
+    {
+      enum intr_level old_level = intr_disable ();
+      if (holder != NULL)
+      {   
+          if (holder->priority < current->priority)
+          {
+              struct list_elem *e = &holder->elem;  
 
-    if (!thread_mlfqs && holder != NULL)
-    {   
-        enum intr_level old_level = intr_disable ();
-        if (holder->priority < current->priority)
-        {
-            struct list_elem *e = &holder->elem;  
+              /* Store the initial priority in old_priority only if we are 
+                 dealing with the first donation. */
+              if (!holder->donations)
+                  holder->old_priority = holder->priority;
 
-            /* Store the initial priority in old_priority only if we are 
-               dealing with the first donation. */
-            if (!holder->donations)
-                holder->old_priority = holder->priority;
+              /* Creating and adding to a list a donated_priority struct
+                 which knows the lock which caused the donation, the priority 
+                 donated and the thread which donated.This struct will be part 
+                 of a list in the thread which receives priority and it will 
+                 also be part of a list of priorities (in struct lock) which 
+                 will represent the priorities donated for that particular 
+                 lock. */ 
+              holder->priority = current->priority;
+              struct donated_priority donated;
+              init_donated_priority (&donated);
+              donated.value = current->priority;
+              donated.lock = lock;
+              donated.donor = current;
+              current->donee = holder;
+              list_insert_ordered (&lock->priorities_given, &donated.lock_elem,
+                                   compare_priority_donation, NULL);
+              list_insert_ordered (&holder->priorities_list, &donated.elem,
+                                   compare_priority_donation, NULL);
+              holder->donations++;
 
-            /* Creating and adding to a list a donated_priority struct
-               which knows the lock which caused the donation, the priority 
-               donated and the thread which donated.This struct will be part 
-               of a list in the thread which receives priority and it will 
-               also be part of a list of priorities (in struct lock) which 
-               will represent the priorities donated for that particular 
-               lock. */ 
-            holder->priority = current->priority;
-            struct donated_priority donated;
-            init_donated_priority (&donated);
-            donated.value = current->priority;
-            donated.lock = lock;
-            donated.donor = current;
-            current->donee = holder;
-            list_insert_ordered (&lock->priorities_given, &donated.lock_elem,
-                                 compare_priority_donation, NULL);
-            list_insert_ordered (&holder->priorities_list, &donated.elem,
-                                 compare_priority_donation, NULL);
-            holder->donations++;
-
-            /*Checking if the holder of the lock is in the ready_list.
-              Also, if the owner is the initial thread, there is a chance
-              it wasn't at all in the ready list.
-              We need to remove the element and insert it again, in 
-              order to maintain the ordering in the list. It may seem
-              inefficient,but remove is O(1) and insert_ordered will
-              also be O(1) because now it has the highest priority. */
-            struct thread *t = list_entry (e, struct thread, elem);
-            t->status = THREAD_READY;
-            if (e->prev == NULL || e->prev->next !=e)
-            {
-              list_insert_ordered (&ready_list, e, compare_priority, NULL);
-            }    
-            else
-            {
-              list_remove (e);
-              list_insert_ordered (&ready_list, e, compare_priority, NULL); 
-            }    
-        } 
-        intr_set_level (old_level);
-    }     
+              /*Checking if the holder of the lock is in the ready_list.
+                Also, if the owner is the initial thread, there is a chance
+                it wasn't at all in the ready list.
+                We need to remove the element and insert it again, in 
+                order to maintain the ordering in the list. It may seem
+                inefficient,but remove is O(1) and insert_ordered will
+                also be O(1) because now it has the highest priority. */
+              struct thread *t = list_entry (e, struct thread, elem);
+              t->status = THREAD_READY;
+              if (e->prev == NULL || e->prev->next !=e)
+              {
+                list_insert_ordered (&ready_list, e, compare_priority, NULL);
+              }    
+              else
+              {
+                list_remove (e);
+                list_insert_ordered (&ready_list, e, compare_priority, NULL); 
+              }    
+          } 
+      }     
+      intr_set_level (old_level);
+    }    
     sema_down (&lock->semaphore);
     lock->holder = current;
 }

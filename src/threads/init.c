@@ -298,7 +298,6 @@ init_process_main (void)
     p->return_status = 0; //?
     list_init (&p->child_processes);
     list_init (&p->child_exit_status);
-    sema_init (&p->sema_load, 0);
     p->loaded_executable = false;
     p->parent = NULL;
     if (list_size (&all_list))

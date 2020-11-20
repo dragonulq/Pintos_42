@@ -66,7 +66,7 @@ process_execute (const char *file_name)
         palloc_free_page (fn_copy);
         return TID_ERROR;
     }
-    sema_down (&exit_status->sema_wait);
+    sema_down (&exit_status->sema_load);
     process *curr = process_current ();
     pid_with_elem *pid_elem = (pid_with_elem*) malloc (sizeof (pid_with_elem));
     init_pid_with_elem (pid_elem, tid);
@@ -109,18 +109,19 @@ start_process (void *file_name_)
 
     struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
     struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
-    struct semaphore *sema_wait = NULL;
+    struct semaphore *sema_load = NULL;
     for (;e != end; e = list_next (e))
     {
        sema_and_exit *exit = list_entry (e, struct sema_and_exit, elem);
        if (exit->pid == curr->pid)
        {
-           sema_wait = &exit->sema_wait;
+           sema_load = &exit->sema_load;
+           exit->loaded_executable = success;
            break;
        }     
     }
-    ASSERT (sema_wait != NULL);    
-    sema_up (sema_wait);//!!! to change
+    ASSERT (sema_load != NULL);    
+    sema_up (sema_load);//!!! to change
     //palloc_free_page (file_name);
     if (!success) 
     {  
@@ -811,7 +812,6 @@ init_process (process **p, pid_t pid)
     (*p)->return_status = 0; //?
     list_init (&(*p)->child_processes);
     list_init (&(*p)->child_exit_status);
-    sema_init (&(*p)->sema_load, 0);
     (*p)->loaded_executable = false;
     (*p)->parent = NULL;
     struct thread *curr = thread_current ();   
@@ -831,6 +831,7 @@ init_sema_and_exit (sema_and_exit *exit_status, const char *name)
     exit_status->pid = allocate_tid ();
     exit_status->exit_status = 0;
     sema_init (&exit_status->sema_wait, 0);
+    sema_init (&exit_status->sema_load, 0);
     exit_status->parent_done_with_sema = false;
     exit_status->child_done_with_sema = false;     
     exit_status->child_waited_on = false;
