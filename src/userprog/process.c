@@ -64,9 +64,7 @@ process_execute (const char *file_name)
     sema_and_exit *exit_status = (struct sema_and_exit* ) malloc 
                                  (sizeof (struct sema_and_exit));
     init_sema_and_exit (exit_status, file_name);
-    lock_acquire (&exit_handler_lock);
-    list_push_back (&wait_semaphore_and_exit_status, &exit_status->elem);
-    lock_release (&exit_handler_lock);
+    list_push_back(&process_current ()->children_exit_status, exit_status->elem);
     tid = thread_create (file_name, PRI_DEFAULT, start_process, fn_copy);
 
     if (tid == TID_ERROR)
@@ -221,8 +219,9 @@ process_wait (pid_t child_tid)
     {
         return result;
     }
-    struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
-    struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
+    process *curr = process_current ();
+    struct list_elem *e = list_begin (&curr->children_exit_handlers);
+    struct list_elem *end = list_end (&curr->children_exit_handlers);
     struct semaphore *sema_wait = NULL;
     sema_and_exit *exit_status = NULL;
     for (; e != end; e = list_next (e))
@@ -231,18 +230,25 @@ process_wait (pid_t child_tid)
         if (exit_status->pid == child_tid)
         {
             bool child_has_been_waited_on = exit_status->child_waited_on;
-            if (child_has_been_waited_on)
+            if (child_has_been_waited_on) //redundant?
                 return result;
+
             sema_wait = &exit_status->sema_wait;
             break;
         }    
     }
-    if (sema_wait != NULL)
+    ASSERT (sema_wait != NULL);
+    if (sema_wait != NULL)//redundant?
     {
         sema_down (sema_wait);
         exit_status->child_waited_on = true;    
         result = exit_status->exit_status;
-        exit_status->parent_done_with_sema = true; 
+        exit_status->parent_done_with_sema = true;
+        if (exit_status->child_done_with_sema)//redundant?
+        {
+            list_remove (exit_status->elem);
+            free (exit_status);
+        }
     }    
     return result;
 }
@@ -253,7 +259,7 @@ void
 update_own_handler (void)
 {
     process *curr = process_current ();
-    lock_acquire (&exit_handler_lock);
+    lock_acquire (&curr->own_lock);
     struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
     struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
     for (; e != end; e = list_next (e))
@@ -267,38 +273,27 @@ update_own_handler (void)
             break;   
         }    
     }    
-    lock_release (&exit_handler_lock);
+    lock_release (&curr->own_lock);
 }  
 
 
 void
 update_children_handlers (void)
 {
-    process *p = process_current ();
-    struct list *children = &p->child_processes;
-    lock_acquire (&exit_handler_lock);
-    struct list_elem *wait_e = list_begin (&wait_semaphore_and_exit_status);
-    struct list_elem *wait_end = list_end (&wait_semaphore_and_exit_status);
-    while (!list_empty (children))
+    process *curr = process_current ();
+    lock_acquire (&curr->children_lock);
+    struct list_elem *e = list_begin (&curr->children_exit_handlers);
+    struct list_elem *end = list_end (&curr->children_exit_handlers);
+    for (; e != end; e = list_remove (e))
     {
-        struct list_elem *e = list_pop_front (children);
-        pid_with_elem *pid_elem = list_entry (e, struct pid_with_elem, elem);
-        for (; wait_e != wait_end; wait_e = list_next (wait_e))
+        sema_and_exit *exit = list_entry (e, sema_and_exit, elem);
+        exit->parent_done_with_sema = true;
+        if (exit->child_done_with_sema)
         {
-            sema_and_exit *exit_handler = list_entry (wait_e, sema_and_exit,elem); 
-            if (pid_elem->pid == exit_handler->pid)
-            {
-                exit_handler->parent_done_with_sema = true;
-                if (exit_handler->child_done_with_sema)
-                {
-                    list_remove (wait_e);
-                    free (exit_handler);   
-                }
-            }    
-        }    
-        free (pid_elem);
-    }    
-    lock_release (&exit_handler_lock);
+            free (exit);
+        }
+    }
+    lock_release (&curr->children_lock);
 }  
 
 void
@@ -330,27 +325,36 @@ process_exit (void)
        which we know no other process is going to write to (except for the parent
        process, but that is synchronized with sema_wait). */
 
+
+
     process *curr = process_current ();
-    struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
-    struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
+    curr->own_exit_handler->child_done_with_sema = true;
+    curr->own_exit_handler->exit_status = curr->return_status;
+    if (thread_current () == initial_thread) //term + free
+    {
+        update_children_handlers ();
+        termination_message (exit_status->exit_status, curr->name);
+        free_process (curr);
+        return;
+    }
+
+    struct list_elem *e = list_begin (&curr->parent->children_exit_handlers);
+    struct list_elem *end = list_end (&curr->parent->children_exit_handlers);
     for (; e != end; e = list_next (e))
     {
         sema_and_exit *exit_status = list_entry (e, sema_and_exit, elem);
         if (exit_status->pid == curr->pid)
         {
-            exit_status->child_done_with_sema = true;
-            exit_status->exit_status = curr->return_status;
             termination_message (exit_status->exit_status, curr->name);
             update_children_handlers ();
-            if (thread_current () != initial_thread)
-                update_own_handler ();
-
             filesys_lock ();
             curr->executable->is_being_executed = false;
             file_close (curr->executable);
             filesys_unlock ();
+            termination_message (exit_status->exit_status, curr->name);
             free_process (curr);
             sema_up (&exit_status->sema_wait);
+            update_own_handler ();
             return;
         }    
     }
@@ -780,21 +784,27 @@ init_process (process **p, pid_t pid)
 {
     *p = (struct process* ) malloc (sizeof (struct process));
     struct thread *t = get_thread_from_tid (pid);
+    (*p)->own_exit_handler =
     (*p)->pid = pid;
     (*p)->name = (char* ) malloc (sizeof (MAX_NAME_LENGTH));
     strlcpy ((*p)->name, t->name, strlen (t->name) + 1);
-    (*p)-> next_fd_id = 2; 
-    (*p)->return_status = 0; 
-    list_init (&(*p)->child_processes);
-    list_init (&(*p)->child_exit_status);
+    (*p)-> next_fd_id = 2; //0 and 1 are reserved for STDIN and STDOUT
+    (*p)->return_status = 0;
+    list_init (&(*p)->children_exit_handlers);
     (*p)->loaded_executable = false;
     (*p)->parent = NULL;
-    struct thread *curr = thread_current ();   
+    struct thread *curr = thread_current ();
+    lock_init (&(*p)->mutex);
     if (list_size (&all_list))
+    {
         (*p)->parent = curr->process;
-    list_push_back (&(process_current ()->child_processes), &(*p)->elem);     
+        (*p)->own_exit_handler = search_in_parent_exits ((*p)->parent,pid);
+        ASSERT ((*p)->own_exit_handler != NULL);
+    }
+//    list_push_back (&(process_current ()->child_processes), &(*p)->elem);
+
     (*p)->is_waited_on = false; 
-    sema_init(&((*p)->sem_wait), 0); 
+//    sema_init(&((*p)->sem_wait), 0);
     (*p)->executable = NULL;
 }
 
@@ -811,18 +821,35 @@ init_sema_and_exit (sema_and_exit *exit_status, const char *name)
     exit_status->loaded_executable = false;
     exit_status->name = (char*) malloc (sizeof (char) * (strlen (name) + 1));
     strlcpy (exit_status->name, name, strlen (name) + 1);
-}  
+}
+
+sema_and_exit*
+search_in_parent_exits (process *parent, pid_t pid)
+{
+   struct list *children_handlers = &parent->children_exit_handlers;
+   struct list *e = list_begin (children_handlers);
+   struct list *end = list_end (children_handlers);
+   for (;e != end; e = list_next (e))
+   {
+       sema_and_exit *exit = list_entry (e, sema_and_exit, elem);
+       if (exit->pid == pid)
+       {
+           return exit;
+       }
+   }
+    return NULL;
+}
 
 bool 
 is_direct_child (pid_t child_tid)
 {
     process *curr = process_current ();
-    struct list_elem *e = list_begin (&curr->child_processes);
-    struct list_elem *end = list_end (&curr->child_processes);
+    struct list_elem *e = list_begin (&curr->children_exit_handlers);
+    struct list_elem *end = list_end (&curr->children_exit_handlers);
     for (;e != end; e = list_next (e)) 
     {
-        pid_with_elem *pid = list_entry (e, struct pid_with_elem, elem);
-        if (pid->pid == child_tid)
+        sema_and_exit *exit_handler = list_entry (e, struct sema_and_exit, elem);
+        if (exit_handler->pid == child_tid)
         {     
             return true;
         }  

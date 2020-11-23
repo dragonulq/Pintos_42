@@ -295,14 +295,15 @@ init_process_main (void)
     p->pid = t->tid;
     p->next_fd_id = 2;
     p->return_status = 0;
-    list_init (&p->child_processes);
-    list_init (&p->child_exit_status);
+    list_init (&p->children_exit_handlers);
     p->loaded_executable = false;
     p->parent = NULL;
-    if (list_size (&all_list))
-    {
-        p->parent = thread_current ()->process;
-    }   
+//    if (list_size (&all_list))
+//    {
+//        p->parent = thread_current ()->process;
+//    }
+    lock_init (&p->mutex);
+    p->own_exit_handler = NULL;
     p->is_waited_on = false; 
     sema_init (&(p->sem_wait), 0); 
 }

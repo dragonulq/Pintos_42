@@ -7,22 +7,6 @@
 
 typedef int pid_t;
 
-typedef struct process
-{
-    pid_t pid;
-    char *name;
-    int next_fd_id;
-    int return_status;
-    struct list child_processes;
-    struct list_elem elem;
-    struct process *parent;
-    bool loaded_executable;
-    bool is_waited_on;
-    struct semaphore sem_wait;
-    struct list child_exit_status;
-    file *executable; 
-}process;
-
 typedef struct sema_and_exit {
     pid_t pid;
     int exit_status;
@@ -31,16 +15,26 @@ typedef struct sema_and_exit {
     struct semaphore sema_wait;
     struct semaphore sema_load;
     bool parent_done_with_sema;
-    bool child_done_with_sema; 
+    bool child_done_with_sema;
     bool child_waited_on;
     bool loaded_executable;
-}sema_and_exit;  
+}sema_and_exit;
 
-typedef struct pid_with_elem {
+typedef struct process
+{
     pid_t pid;
+    char *name;
+    int next_fd_id;
+    int return_status;
     struct list_elem elem;
-}pid_with_elem;  
-
+    struct process *parent;
+    bool loaded_executable;
+    bool is_waited_on;
+    file *executable;
+    sema_and_exit *own_exit_handler;
+    struct list children_exit_handlers;
+    struct lock mutex;
+}process;
 
 void init_process (process **process, pid_t tid);
 pid_t process_execute (const char *file_name);

@@ -140,11 +140,8 @@ struct donated_priority {
    Controlled by kernel command-line option "mlfqs". */
 
 extern bool thread_mlfqs;
-extern struct semaphore ready_semaphore;
 extern struct list ready_list;
 extern struct list all_list;
-extern struct list wait_semaphore_and_exit_status;
-extern struct lock exit_handler_lock;
 extern struct thread *initial_thread;
 
 tid_t allocate_tid (void);

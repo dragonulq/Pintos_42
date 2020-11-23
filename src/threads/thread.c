@@ -253,7 +253,7 @@ thread_create (const char *name, int priority,
     }
     else
     {
-        tid = search_in_exit_status (name);
+        tid = search_in_exit_handler (const char *name);
         ASSERT (tid != -1);
     }        
     init_thread (t, name, priority, tid);
@@ -860,10 +860,11 @@ compare_priority (const struct list_elem *a,
 }
 
 static tid_t
-search_in_exit_status (const char *name)
+search_in_exit_handler (const char *name)
 {
-    struct list_elem *e = list_begin (&wait_semaphore_and_exit_status);
-    struct list_elem *end = list_end (&wait_semaphore_and_exit_status);
+    struct thread *curr = thread_current();
+    struct list_elem *e = list_begin (&curr->process->children_exit_handlers);
+    struct list_elem *end = list_end (&curr->process->children_exit_handlers);
     for (; e != end; e = list_next (e))
     {
        sema_and_exit *exit = list_entry (e, struct sema_and_exit, elem);
