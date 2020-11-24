@@ -89,7 +89,7 @@ static void update_load_avg(void);
 static void update_recent_cpu(struct thread *t, void *aux UNUSED);
 static void update_priority(struct thread *t, void *aux UNUSED);
 static void yield_if_necessary (void);
-static tid_t search_in_exit_status (const char *name);
+static tid_t search_in_exit_handler (const char *name);
 
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
@@ -253,7 +253,7 @@ thread_create (const char *name, int priority,
     }
     else
     {
-        tid = search_in_exit_handler (const char *name);
+        tid = search_in_exit_handler (name);
         ASSERT (tid != -1);
     }        
     init_thread (t, name, priority, tid);
@@ -863,8 +863,8 @@ static tid_t
 search_in_exit_handler (const char *name)
 {
     struct thread *curr = thread_current();
-    struct list_elem *e = list_begin (&curr->process->children_exit_handlers);
-    struct list_elem *end = list_end (&curr->process->children_exit_handlers);
+    struct list_elem *e = list_begin (curr->process->children_exit_handlers);
+    struct list_elem *end = list_end (curr->process->children_exit_handlers);
     for (; e != end; e = list_next (e))
     {
        sema_and_exit *exit = list_entry (e, struct sema_and_exit, elem);

@@ -295,17 +295,16 @@ init_process_main (void)
     p->pid = t->tid;
     p->next_fd_id = 2;
     p->return_status = 0;
-    list_init (&p->children_exit_handlers);
-    p->loaded_executable = false;
+
+    /*We don't initialise the parent list and the lock to it, because
+      the main process is not a child of any process.*/
+      
+    p->children_lock = (struct lock*) malloc (sizeof (struct lock));
+    p->children_exit_handlers = (struct list*) malloc (sizeof (struct list));
+    list_init (p->children_exit_handlers);
+    lock_init (p->children_lock);
     p->parent = NULL;
-//    if (list_size (&all_list))
-//    {
-//        p->parent = thread_current ()->process;
-//    }
-    lock_init (&p->mutex);
-    p->own_exit_handler = NULL;
-    p->is_waited_on = false; 
-    sema_init (&(p->sem_wait), 0); 
+
 }
   
 /* Runs the task specified in ARGV[1]. */

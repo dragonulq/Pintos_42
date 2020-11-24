@@ -16,8 +16,8 @@ typedef struct sema_and_exit {
     struct semaphore sema_load;
     bool parent_done_with_sema;
     bool child_done_with_sema;
-    bool child_waited_on;
     bool loaded_executable;
+    bool parent_exited;
 }sema_and_exit;
 
 typedef struct process
@@ -26,14 +26,12 @@ typedef struct process
     char *name;
     int next_fd_id;
     int return_status;
-    struct list_elem elem;
     struct process *parent;
-    bool loaded_executable;
-    bool is_waited_on;
     file *executable;
-    sema_and_exit *own_exit_handler;
-    struct list children_exit_handlers;
-    struct lock mutex;
+    struct list *children_exit_handlers;
+    struct list *parent_list;
+    struct lock *own_lock;
+    struct lock *children_lock; 
 }process;
 
 void init_process (process **process, pid_t tid);
