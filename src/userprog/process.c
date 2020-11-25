@@ -788,12 +788,14 @@ init_process (process **p, pid_t pid)
     strlcpy ((*p)->name, t->name, strlen (t->name) + 1);
     (*p)-> next_fd_id = 2; //0 and 1 are reserved for STDIN and STDOUT
     (*p)->return_status = 0;
-    list_init ((*p)->children_exit_handlers);
     (*p)->parent = NULL;
     (*p)->parent_list = curr->children_exit_handlers;
     (*p)->own_lock = curr->children_lock;
     (*p)->children_lock = (struct lock*) malloc (sizeof (struct lock));
     (*p)->children_exit_handlers = (struct list*) malloc (sizeof(struct list));
+    list_init ((*p)->children_exit_handlers);
+    ASSERT ((*p)->children_exit_handlers != NULL);
+    ASSERT ((*p)->children_lock != NULL);
     lock_init ((*p)->children_lock);
     list_init ((*p)->children_exit_handlers);
     if (list_size (&all_list))
