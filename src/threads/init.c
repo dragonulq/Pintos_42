@@ -283,6 +283,7 @@ parse_options (char **argv)
 static void
 init_process_main (void)
 {
+    //printf ("INITIALISING MAIN PROCESS!\n");
     struct thread *t = thread_current ();
     t->process = (struct process *) malloc (sizeof (struct process)); 
     process *p = t->process;
@@ -304,7 +305,7 @@ init_process_main (void)
     list_init (p->children_exit_handlers);
     lock_init (p->children_lock);
     p->parent = NULL;
-
+    //printf ("MAIN PROCESS INITIALISED!\n");
 }
   
 /* Runs the task specified in ARGV[1]. */
