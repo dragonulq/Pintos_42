@@ -6,7 +6,14 @@
 
 
 void init_frame (void){};
-void free_frame (struct frame *q){};
+
+void free_frame (struct frame *frame){
+    ASSERT (lock_held_by_current_thread (&frame->lock));
+
+    frame->page == NULL;
+
+    lock_release (&frame->lock);
+}
 
 
 // If the given page has a frame we lock it into memory.
@@ -27,4 +34,9 @@ void lock_frame(struct page *page){
     }
 }
 
-
+// Unlocks frame allowing it to be evicted.
+// Frame must be locked by the current process. 
+void unlock_frame (struct frame *frame){
+    ASSERT (lock_held_by_current_thread (&frame->lock));
+    lock_release (&frame->lock);
+}
