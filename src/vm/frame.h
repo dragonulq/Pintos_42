@@ -8,8 +8,7 @@ struct frame{
   };
 
 void frame_init (void);
+void free_frame (struct frame *);
 
 void lock_frame(struct page *);
-
-void free_frame (struct frame *);
 void unlock_frame (struct frame *);

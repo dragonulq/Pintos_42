@@ -5,3 +5,26 @@
 //static struct lock frame_lock;
 
 
+void init_frame (void){};
+void free_frame (struct frame *q){};
+
+
+// If the given page has a frame we lock it into memory.
+// Upon return, we ensure to unlock the frame if it
+// no longer holds the page. 
+// p->frame will not change until P is unlocked 
+void lock_frame(struct page *page){
+
+  struct frame *frame_allocated = page->frame;
+  if (frame_allocated != NULL) {
+      lock_acquire (&frame_allocated->lock);
+      if (frame_allocated != page->frame) {
+          // if the page's frame has been changed
+          // we should unlock frame_allocated
+          lock_release (&frame_allocated->lock);
+          ASSERT (page->frame == NULL); 
+        } 
+    }
+}
+
+
