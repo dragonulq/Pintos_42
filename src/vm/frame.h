@@ -9,7 +9,7 @@ struct frame{
 
 void frame_init (void);
 
-void lock_frame (struct page *);
+void lock_frame(struct page *);
 
 void free_frame (struct frame *);
 void unlock_frame (struct frame *);
