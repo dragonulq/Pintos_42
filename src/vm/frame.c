@@ -31,9 +31,30 @@ void init_frame (void){
         lock_init (&f->lock);
         f->kaddr_base = base;
         f->page = NULL;
-    }
-    
+    }   
 }
+
+// Attempts to allocate and lock a frame for a page
+// Returns the frame if successful.
+static struct frame *try_frame_allocate (struct page *page) {
+    size_t i;
+    lock_acquire (&frames_lock);
+
+    find_free_frame();
+   
+
+    // No free frame, Find a frame to evict
+    // eviction strategy?
+    find_frame_evict();
+
+    
+    // Evict this frame
+    evict_frame();
+
+    lock_release (&frames_lock);
+    return NULL;
+    }
+
 
 void free_frame (struct frame *frame){
     ASSERT (lock_held_by_current_thread (&frame->lock));
