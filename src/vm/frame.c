@@ -1,11 +1,40 @@
 #include "vm/frame.h"
 #include "vm/page.h"
+#include "threads/synch.h"
+//#include "threads/init.h"
 
-// Global frame lock to ensure synchronisation over frame operations.
-//static struct lock frame_lock;
+#include "threads/palloc.h"
+
+#include "threads/vaddr.h"
 
 
-void init_frame (void){};
+static struct frame *frame_array;
+static size_t frame_cnt;
+
+// Global lock to ensure synchronisation over frame operations.
+static struct lock frames_lock;
+
+void init_frame (void){
+    
+    void* base;
+    lock_init(&frames_lock);
+    
+    // allocate size for as many frames as there are pages
+    frame_array = malloc (sizeof (*frame_array) * init_ram_pages);
+    if (frame_array == NULL){
+        PANIC ("Out of memory to allocate frames");
+    }
+    while (palloc_get_page(PAL_USER) != NULL) {
+        base = palloc_get_page(PAL_USER); //better way to this?
+        //initialise every frame in the array.
+        //change while to for
+         struct frame *f = &frame_array[frame_cnt++];
+      lock_init (&f->lock);
+      f->kaddr_base = base;
+      f->page = NULL;
+    }
+    
+}
 
 void free_frame (struct frame *frame){
     ASSERT (lock_held_by_current_thread (&frame->lock));
