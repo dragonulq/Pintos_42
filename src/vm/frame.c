@@ -24,14 +24,13 @@ void init_frame (void){
     if (frame_array == NULL){
         PANIC ("Out of memory to allocate frames");
     }
-    while (palloc_get_page(PAL_USER) != NULL) {
-        base = palloc_get_page(PAL_USER); //better way to this?
+    for (frame_cnt; base = palloc_get_page(PAL_USER) != NULL; frame_cnt++) {
+        
         //initialise every frame in the array.
-        //change while to for
-         struct frame *f = &frame_array[frame_cnt++];
-      lock_init (&f->lock);
-      f->kaddr_base = base;
-      f->page = NULL;
+        struct frame *f = &frame_array[frame_cnt];
+        lock_init (&f->lock);
+        f->kaddr_base = base;
+        f->page = NULL;
     }
     
 }
