@@ -46,7 +46,6 @@ tid_t
 process_execute (const char *file_name) 
 {
     process *curr = process_current ();
-    //printf ("PROCESS %d ATTEMPTING TO CREATE CHILD!\n",curr->pid);
     char *fn_copy;
     tid_t tid;
 
@@ -65,13 +64,19 @@ process_execute (const char *file_name)
     file_name = strtok_r (file_name_cpy, " ", &saveptr);
     sema_and_exit *exit = (struct sema_and_exit* ) malloc 
                                  (sizeof (struct sema_and_exit));
+
+    if (exit == NULL)
+    {
+        thread_current ()->process->return_status = -1;
+        thread_exit();
+    }
+
     init_sema_and_exit (exit, file_name);
     lock_acquire (curr->children_lock);
     list_push_back (process_current ()->children_exit_handlers, &exit->elem);
     lock_release (curr->children_lock);
     curr->curr_child_id = exit->pid;
     tid = thread_create (file_name, PRI_DEFAULT, start_process, fn_copy);
-    //printf ("PROCESS %d CREATED CHILD %d!\n", curr->pid,tid);
 
     if (tid == TID_ERROR)
     {
@@ -79,7 +84,6 @@ process_execute (const char *file_name)
         return TID_ERROR;
     }
     sema_down (&exit->sema_load);
-    //printf ("CHILD PROCESS %d LOADED EXECUTABLE: %d \n" ,tid, exit->loaded_executable);
     if (!exit->loaded_executable)
     {
         return -1;
@@ -94,7 +98,6 @@ static void
 start_process (void *file_name_)
 {
     process *curr = process_current ();
-    //printf ("PROCESS  %d IS TRYING TO START!\n", curr->pid);
     char *file_name = file_name_;
     struct intr_frame if_;
     bool success;
@@ -109,8 +112,20 @@ start_process (void *file_name_)
     char *fn_copy_argc = malloc (sizeof(char) * (strlen(file_name) + 1)), 
          *fn_copy_argv = malloc (sizeof(char) * (strlen(file_name) + 1));
 
+    if (fn_copy_argc == NULL || fn_copy_argv == NULL)
+    {
+        thread_current ()->process->return_status = -1;
+        thread_exit();
+    }
+
     char *file_name_cpy2 = (char *) 
                           malloc (sizeof (char) * (strlen (file_name) +1));
+    if (file_name_cpy2 == NULL)
+    {
+        thread_current ()->process->return_status = -1;
+        thread_exit();
+    }
+
     strlcpy (file_name_cpy2, file_name, strlen (file_name) + 1);                        
     char *file_name_cpy = strtok_r (file_name_cpy2, " ", &saveptr);
     
@@ -137,12 +152,9 @@ start_process (void *file_name_)
  
     if (!success) 
     {
-        //printf ("PROCESS COULD NOT LOAD EXECUTABLE! EXITING ... \n");  
         thread_current ()->process->return_status = -1;
         thread_exit ();
-        //exit (-1); Should work
     }
-    //printf ("PROCESS %d LOADED EXECUTABLE!\n", curr->pid);
     saveptr = NULL;
     strlcpy (fn_copy_argc, file_name, strlen (file_name) + 1);
     argc = 0;
@@ -199,8 +211,11 @@ start_process (void *file_name_)
     memcpy(if_.esp, ptr, sizeof (char));
 
     // If the stack size exceeds the limit, we quit and send an error message.
-    if (PHYS_BASE - if_.esp > ARGS_LIMIT) //to change
-        PANIC ("ARGUMENTS TOO LONG");
+    if (PHYS_BASE - if_.esp > ARGS_LIMIT)
+    {
+        thread_current()->process->return_status = -1;
+        thread_exit();
+    }
 
     /* Start the user process by simulating a return from an
        interrupt, implemented by intr_exit (in
@@ -226,10 +241,8 @@ int
 process_wait (pid_t child_tid) 
 { 
     process *curr = process_current ();
-    //printf ("%d NOW WAITING!\n",curr->pid);
     int result = -1;
     lock_acquire (curr->children_lock);
-    //printf ("%d FIRST TIME ACQUIRING LOCK!\n",curr->pid);
     if (!is_valid_wait (child_tid))
     {
         lock_release (curr->children_lock);
@@ -243,18 +256,14 @@ process_wait (pid_t child_tid)
         exit = list_entry (e, sema_and_exit, elem);
         if (exit->pid == child_tid)
         {
-            //exit = list_entry (e, sema_and_exit, elem);
             break;
         }
         exit = NULL;    
     }
     lock_release (curr->children_lock);
-    //printf ("FIRST TIME RELEASING LOCK!\n");
     ASSERT (exit != NULL);
     sema_down (&exit->sema_wait);
-    //printf ("JUST DOWNED SEMA_WAIT!\n");
     lock_acquire (curr->children_lock);
-    //printf ("ACQUIRED THE LOCK AGAIN!\n");
     exit->parent_done_with_sema = true;
     result = exit->exit_status;
     if (exit->child_done_with_sema)
@@ -263,7 +272,6 @@ process_wait (pid_t child_tid)
         free (exit);
     }     
     lock_release (curr->children_lock);
-    //printf ("%d RELEASED LOCK AND EXITING WAIT!\n", curr->pid);
     return result;
 }
 
@@ -276,7 +284,6 @@ update_own_handler (void)
     process *curr = process_current ();
     int result = UNUSED_ERROR_CODE;
     lock_acquire (curr->own_lock);
-    //printf ("PROCESS %d ACQUIRED LOCK IN UPDATE_OWN_HANDLER!\n", curr->pid);
     struct list_elem *e = list_begin (curr->parent_list);
     struct list_elem *end = list_end (curr->parent_list);
     while (e != end)
@@ -292,15 +299,12 @@ update_own_handler (void)
                 list_remove (e);
                 if (exit->parent_exited)
                 {
-                    //printf ("THE PARENT OF PROCESS %d EXITED!\n",curr->pid);
                     free_sema_and_exit (exit);
                     if (list_empty (curr->parent_list))
                     {
                         free (curr->parent_list);
                         free (curr->own_lock);    
                     }
-                    //printf ("PROCESS %d RETURNING FROM OWN_HANDLER!\n",curr->pid);
-
                     return result;  
                 }
             }
@@ -313,7 +317,6 @@ update_own_handler (void)
         e = list_next (e);
     }
     lock_release (curr->own_lock);
-    //printf ("PROCESS %d RELEASED LOCK IN UPDATE_OWN_HANDLER!\n",curr->pid);
     ASSERT (result != UNUSED_ERROR_CODE);
     return result;
 }  
@@ -358,7 +361,6 @@ process_exit (void)
       /* Destroy the current process's page directory and switch back
        to the kernel-only page directory. */
       process *curr = process_current ();
-      //printf ("PROCESS %d ATEMPTING TO EXIT!\n", curr->pid);
       pd = cur->pagedir;
       if (pd != NULL) 
       {
@@ -377,14 +379,11 @@ process_exit (void)
 
       file *executable = curr->executable;
       update_children_handlers ();
-      //printf ("PROCESS %d UPDATED CHILDREN HANDLERS!\n", curr->pid);
       int exit_status = UNUSED_ERROR_CODE;
       char *name = curr->name;
       if (cur != initial_thread)
       {   
-          //printf ("%d ENTERING UPDATE_OWN_HANDLER()!\n", curr->pid);
           exit_status = update_own_handler ();
-          //printf ("PROCESS %d UPDATED OWN HANDLER!\n",curr->pid);
       }
       else
       {
@@ -398,7 +397,6 @@ process_exit (void)
           file_close (executable);
       }    
       filesys_unlock ();
-
 }
 
 /* Sets up the CPU for running user code in the current
@@ -814,9 +812,21 @@ init_process (process **p, pid_t pid)
 {
     process *curr = process_current ();
     *p = (struct process* ) malloc (sizeof (struct process));
+    if (p == NULL)
+    {
+        thread_current()->process->return_status = -1;
+        thread_exit();
+    }
+
     struct thread *t = get_thread_from_tid (pid);
     (*p)->pid = pid;
     (*p)->name = (char* ) malloc (sizeof (MAX_NAME_LENGTH));
+    if ((*p)->name == NULL)
+    {
+        thread_current()->process->return_status = -1;
+        thread_exit();
+    }
+
     strlcpy ((*p)->name, t->name, strlen (t->name) + 1);
     (*p)-> next_fd_id = 2; //0 and 1 are reserved for STDIN and STDOUT
     (*p)->return_status = 0;
@@ -824,16 +834,23 @@ init_process (process **p, pid_t pid)
     (*p)->parent_list = curr->children_exit_handlers;
     (*p)->own_lock = curr->children_lock;
     (*p)->children_lock = (struct lock*) malloc (sizeof (struct lock));
+    if ((*p)->children_lock == NULL)
+    {
+        thread_current()->process->return_status = -1;
+        thread_exit();
+    }
     (*p)->children_exit_handlers = (struct list*) malloc (sizeof(struct list));
+    if ((*p)->children_exit_handlers == NULL)
+    {
+        thread_current()->process->return_status = -1;
+        thread_exit();
+    }
     list_init ((*p)->children_exit_handlers);
     ASSERT ((*p)->children_exit_handlers != NULL);
     ASSERT ((*p)->children_lock != NULL);
     lock_init ((*p)->children_lock);
     list_init ((*p)->children_exit_handlers);
-    //if (list_size (&all_list))
-   // {
     (*p)->parent = thread_current ()->process;
-   // }
     (*p)->executable = NULL;
 }
 

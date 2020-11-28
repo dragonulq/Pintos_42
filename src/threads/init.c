@@ -290,8 +290,15 @@ init_process_main (void)
     if (p == NULL)
     {
         printf ("MEMORY ALLOCATION FAILED!!");
+        thread_current ()->process->return_status = -1;
+        thread_exit ();
     }    
     p->name = (char *) malloc (sizeof (MAX_NAME_LENGTH));
+    if (p->name == NULL)
+    {
+        thread_current ()->process->return_status = -1;
+        thread_exit ();
+    }
     strlcpy (p->name, t->name, strlen (t->name) + 1);
     p->pid = t->tid;
     p->next_fd_id = 2;
@@ -301,11 +308,20 @@ init_process_main (void)
       the main process is not a child of any process.*/
       
     p->children_lock = (struct lock*) malloc (sizeof (struct lock));
+    if (p->children_lock == NULL)
+    {
+        thread_current ()->process->return_status = -1;
+        thread_exit ();
+    }
     p->children_exit_handlers = (struct list*) malloc (sizeof (struct list));
+    if (p->children_exit_handlers == NULL)
+    {
+        thread_current ()->process->return_status = -1;
+        thread_exit ();
+    }
     list_init (p->children_exit_handlers);
     lock_init (p->children_lock);
     p->parent = NULL;
-    //printf ("MAIN PROCESS INITIALISED!\n");
 }
   
 /* Runs the task specified in ARGV[1]. */
