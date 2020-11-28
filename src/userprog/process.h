@@ -32,6 +32,7 @@ typedef struct process
     struct list *parent_list;
     struct lock *own_lock;
     struct lock *children_lock; 
+    int curr_child_id;
 }process;
 
 void init_process (process **process, pid_t tid);

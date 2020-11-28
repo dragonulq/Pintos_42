@@ -69,6 +69,7 @@ process_execute (const char *file_name)
     lock_acquire (curr->children_lock);
     list_push_back (process_current ()->children_exit_handlers, &exit->elem);
     lock_release (curr->children_lock);
+    curr->curr_child_id = exit->pid;
     tid = thread_create (file_name, PRI_DEFAULT, start_process, fn_copy);
     //printf ("PROCESS %d CREATED CHILD %d!\n", curr->pid,tid);
 

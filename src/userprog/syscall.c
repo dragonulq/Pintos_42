@@ -337,6 +337,7 @@ check_ptr (const void *vaddr)
 void
 check_str (const void* str)
 {
+    check_ptr (str);
     for (; * (char *) get_page_ptr(str) != 0; str = (char *) str + 1);
 }
 

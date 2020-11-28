@@ -253,8 +253,7 @@ thread_create (const char *name, int priority,
     }
     else
     {
-        tid = search_in_exit_handler (name);
-        ASSERT (tid != -1);
+        tid = thread_current ()->process->curr_child_id;
     }        
     init_thread (t, name, priority, tid);
     t->tid = tid;
@@ -863,6 +862,7 @@ static tid_t
 search_in_exit_handler (const char *name)
 {
     struct thread *curr = thread_current();
+    lock_acquire (curr->process->children_lock);
     struct list_elem *e = list_begin (curr->process->children_exit_handlers);
     struct list_elem *end = list_end (curr->process->children_exit_handlers);
     for (; e != end; e = list_next (e))
@@ -870,9 +870,11 @@ search_in_exit_handler (const char *name)
        sema_and_exit *exit = list_entry (e, struct sema_and_exit, elem);
        if (!strcmp (name,exit->name))
        {
+           lock_release (curr->process->children_lock);
            return exit->pid;
        }    
     }
+    lock_release (curr->process->children_lock);
     return -1;    
 }  
 
