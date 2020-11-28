@@ -34,13 +34,34 @@ void init_frame (void){
     }   
 }
 
+struct frame *find_free_frame(size_t i, struct page *page){
+    // tries to find a free frame
+    lock_acquire (&frames_lock);
+    for (i = 0; i < frame_cnt; i++) {
+        struct frame *f = &frame_array[i];
+        if (!lock_try_acquire (&f->lock)){
+            // if this frame has been locked,
+            // try the next frame
+            continue;
+            }
+        if (f->page == NULL) {
+            // if the frame is free, allocate it
+            f->page = page;
+            lock_release (&frames_lock);
+            return f;
+        }
+        lock_release (&f->lock);
+    }
+    lock_release (&frames_lock);
+}
+
 // Attempts to allocate and lock a frame for a page
 // Returns the frame if successful.
 static struct frame *try_frame_allocate (struct page *page) {
     size_t i;
-    lock_acquire (&frames_lock);
+    
 
-    find_free_frame();
+    //find_free_frame();
    
 
     // No free frame, Find a frame to evict
