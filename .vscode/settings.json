@@ -1,7 +1,11 @@
 {
     "files.associations": {
+        "*.c": "c",
         "istream": "cpp",
         "locale": "cpp",
-        "*.inc": "cpp"
+        "*.inc": "cpp",
+        "*.tcc": "cpp",
+        "fstream": "cpp",
+        "sstream": "cpp"
     }
 }
