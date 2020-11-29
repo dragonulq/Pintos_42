@@ -10,7 +10,6 @@ typedef int pid_t;
 typedef struct sema_and_exit {
     pid_t pid;
     int exit_status;
-    //char *name;
     struct list_elem elem;
     struct semaphore sema_wait;
     struct semaphore sema_load;
@@ -42,7 +41,7 @@ void process_exit (void);
 void process_activate (void);
 process* process_current (void); 
 process* get_process_from_tid (pid_t pid);
-void init_sema_and_exit (sema_and_exit *exit_status, const char *name);
+void init_sema_and_exit (sema_and_exit *exit_status);
 void free_process (process *process);
 
 #endif 

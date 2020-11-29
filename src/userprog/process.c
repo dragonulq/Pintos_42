@@ -22,20 +22,17 @@
 #include "threads/thread.h"
 #include "userprog/syscall.h"
 #include "lib/user/syscall.h"
-#include "filesys/file_descriptor.h"
 
 #define ARGS_LIMIT 4096
 
 static thread_func start_process NO_RETURN;
 static bool load (const char *cmdline, void (**eip) (void), void **esp);
-process* get_process_from_tid (tid_t tid);
+//process* get_process_from_tid (tid_t tid);
 static struct thread* get_thread_from_tid (tid_t tid);
 bool is_valid_wait (pid_t child_tid);
 void termination_message (int exit_status, const char *name);
 int update_own_handler (void);
 void update_children_handlers (void);
-void free_sema_and_exit (sema_and_exit *exit);
-void free_descriptors (void);
 
 
 /* Starts a new thread running a user program loaded from
@@ -72,7 +69,7 @@ process_execute (const char *file_name)
         thread_exit();
     }
 
-    init_sema_and_exit (exit, file_name);
+    init_sema_and_exit (exit);
     lock_acquire (curr->children_lock);
     list_push_back (process_current ()->children_exit_handlers, &exit->elem);
     lock_release (curr->children_lock);
@@ -391,20 +388,16 @@ process_exit (void)
       }
       else
       {
-          //free_descriptors ();
           free_process (curr);
       }
       termination_message (exit_status, name);
       filesys_lock ();
-      //free_descriptors ();
       if (executable != NULL)
       {
           executable->is_being_executed = false;//SHould this be done at the end of thread_exit()?
           file_close (executable);
       }
       filesys_unlock ();
-
-
 }
 
 /* Sets up the CPU for running user code in the current
@@ -427,7 +420,6 @@ process_activate (void)
 void
 free_process (process *p)
 {
-
     free (p->name);
     free (p);    
 } 
@@ -793,7 +785,7 @@ process_current (void)
     return thread_current ()->process;      
 }
 
-process*
+/*process*
 get_process_from_tid (tid_t tid)
 {
     process *result = NULL;
@@ -811,7 +803,7 @@ get_process_from_tid (tid_t tid)
     }    
     intr_set_level (old_level); 
     return result;
-}    
+} */   
 
 #define MAX_NAME_LENGTH 16
 
@@ -864,7 +856,7 @@ init_process (process **p, pid_t pid)
 }
 
 void
-init_sema_and_exit (sema_and_exit *exit_status, const char *name)
+init_sema_and_exit (sema_and_exit *exit_status)
 {
     exit_status->pid = allocate_tid ();
     exit_status->exit_status = 0;
@@ -873,16 +865,7 @@ init_sema_and_exit (sema_and_exit *exit_status, const char *name)
     exit_status->parent_done_with_sema = false;
     exit_status->child_done_with_sema = false;     
     exit_status->loaded_executable = false;
-    //exit_status->name = (char*) malloc (sizeof (char) * (strlen (name) + 1));
-    //strlcpy (exit_status->name, name, strlen (name) + 1);
 }
-
-/*void
-free_sema_and_exit (sema_and_exit *exit)
-{
-    free (exit->name);
-    free (exit);
-}  */
 
 bool 
 is_valid_wait (pid_t child_tid)
@@ -918,19 +901,4 @@ get_thread_from_tid (pid_t pid)
     }    
     intr_set_level (old_level);
     return t;
-}
-void
-free_descriptors ()
-{
-    struct thread *t = get_thread_from_tid(process_current ()->pid);
-    struct list *descriptors = &t->file_descriptors;
-    struct list_elem *e;
-
-    for (e = list_begin (descriptors); e != list_end (descriptors);
-         e = list_next (e))
-    {
-        //free ((list_entry (e, struct file_descriptor, elem))->file);
-        free (list_entry (e, struct file_descriptor, elem));
-    }
-
 }

@@ -91,6 +91,7 @@ static void update_load_avg(void);
 static void update_recent_cpu(struct thread *t, void *aux UNUSED);
 static void update_priority(struct thread *t, void *aux UNUSED);
 static void yield_if_necessary (void);
+static void free_descriptors (void);
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
    general and it is possible in this case only because loader.S
@@ -389,15 +390,26 @@ thread_exit (void)
     /* Remove thread from all threads list, set our status to dying,
        and schedule another process.  That process will destroy us
        when it calls thread_schedule_tail(). */
-    if (!list_empty(&thread_current ()->file_descriptors))
-    {
-        PANIC ("FILE DESCRIPTORS STILL EXIST");
-    }
+    free_descriptors ();
     intr_disable ();
     list_remove (&thread_current()->allelem);
     thread_current ()->status = THREAD_DYING;
     schedule ();
     NOT_REACHED ();
+}
+
+static void
+free_descriptors (void)
+{
+    struct list *descriptors = &thread_current ()->file_descriptors;
+    struct list_elem *e;  
+    while (!list_empty (descriptors))
+    {
+        e = list_pop_front (descriptors);
+        struct file_descriptor *fd = 
+                                  list_entry (e, struct file_descriptor,elem);
+        free (fd);
+    }
 }
 
 /* Yields the CPU.  The current thread is not put to sleep and
