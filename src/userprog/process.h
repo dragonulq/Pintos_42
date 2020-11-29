@@ -10,7 +10,7 @@ typedef int pid_t;
 typedef struct sema_and_exit {
     pid_t pid;
     int exit_status;
-    char *name;
+    //char *name;
     struct list_elem elem;
     struct semaphore sema_wait;
     struct semaphore sema_load;

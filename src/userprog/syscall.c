@@ -95,6 +95,7 @@ syscall_handler (struct intr_frame *f)
     get_args (arg_ptr, f);
     int system_call_no = *((int *) (f->esp));
     system_calls[system_call_no].func (arg_ptr, f);
+    free (arg_ptr);
 }
 
 static void

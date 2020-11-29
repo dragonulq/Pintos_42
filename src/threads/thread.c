@@ -12,6 +12,8 @@
 #include "threads/synch.h"
 #include "threads/vaddr.h"
 #include "threads/fixed_point.h"
+#include "filesys/file_descriptor.h"
+#include "threads/malloc.h"
 #ifdef USERPROG
 #include "userprog/process.h"
 #endif
@@ -89,8 +91,6 @@ static void update_load_avg(void);
 static void update_recent_cpu(struct thread *t, void *aux UNUSED);
 static void update_priority(struct thread *t, void *aux UNUSED);
 static void yield_if_necessary (void);
-static tid_t search_in_exit_handler (const char *name);
-
 /* Initializes the threading system by transforming the code
    that's currently running into a thread.  This can't work in
    general and it is possible in this case only because loader.S
@@ -389,6 +389,10 @@ thread_exit (void)
     /* Remove thread from all threads list, set our status to dying,
        and schedule another process.  That process will destroy us
        when it calls thread_schedule_tail(). */
+    if (!list_empty(&thread_current ()->file_descriptors))
+    {
+        PANIC ("FILE DESCRIPTORS STILL EXIST");
+    }
     intr_disable ();
     list_remove (&thread_current()->allelem);
     thread_current ()->status = THREAD_DYING;
@@ -858,7 +862,7 @@ compare_priority (const struct list_elem *a,
     return t1->priority > t2->priority;
 }
 
-static tid_t
+/*static tid_t
 search_in_exit_handler (const char *name)
 {
     struct thread *curr = thread_current();
@@ -868,7 +872,7 @@ search_in_exit_handler (const char *name)
     for (; e != end; e = list_next (e))
     {
        sema_and_exit *exit = list_entry (e, struct sema_and_exit, elem);
-       if (!strcmp (name,exit->name))
+    if (!strcmp (name,exit->name))
        {
            lock_release (curr->process->children_lock);
            return exit->pid;
@@ -876,7 +880,7 @@ search_in_exit_handler (const char *name)
     }
     lock_release (curr->process->children_lock);
     return -1;    
-}  
+}  */
 
 /* Offset of `stack' member within `struct thread'.
    Used by switch.S, which can't figure it out on its own. */
