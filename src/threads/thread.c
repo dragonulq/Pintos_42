@@ -14,6 +14,7 @@
 #include "threads/fixed_point.h"
 #include "filesys/file_descriptor.h"
 #include "threads/malloc.h"
+#include "filesys/file.h"
 #ifdef USERPROG
 #include "userprog/process.h"
 #endif
@@ -408,6 +409,7 @@ free_descriptors (void)
         e = list_pop_front (descriptors);
         struct file_descriptor *fd = 
                                   list_entry (e, struct file_descriptor,elem);
+        file_close (fd->file);                          
         free (fd);
     }
 }
