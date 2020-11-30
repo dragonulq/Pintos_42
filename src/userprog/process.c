@@ -22,6 +22,8 @@
 #include "threads/thread.h"
 #include "userprog/syscall.h"
 #include "lib/user/syscall.h"
+#include "vm/frame.h"
+
 
 #define ARGS_LIMIT 4096
 
