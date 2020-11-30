@@ -61,18 +61,21 @@ static struct frame *try_frame_allocate (struct page *page) {
     size_t i;
     
 
-    //find_free_frame();
+    struct frame *f = find_free_frame(i, page);
    
+   if(f == NULL){
+       PANIC("no free frames left");
+   }
 
     // No free frame, Find a frame to evict
     // eviction strategy?
-    find_frame_evict();
+    //find_frame_evict();
 
     
     // Evict this frame
-    evict_frame();
+    //evict_frame();
 
-    lock_release (&frames_lock);
+    //lock_release (&frames_lock);
     return NULL;
     }
 
