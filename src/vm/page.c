@@ -1,7 +1,22 @@
 #include <stdbool.h>
+#include <stddef.h>
+#include "vm/page.h"
 
 
-struct page *allocate_page (void *a, bool read_only);
+struct page *allocate_page (void *vaddr, bool read_only){
+    
+    struct thread *t = thread_current ();
+    struct page *p = malloc (sizeof (struct page *));
+    if (p != NULL) {
+      p->addr = pg_round_down (vaddr);
+      p->read_only = read_only;
+      p->thread = thread_current ();
+      p->frame = NULL;     
+      p->file = NULL;
+    }
+  return p;
+}
+
 void deallocate_page (void *vaddr);
 
 bool lock_page (const void *, bool will_write);
