@@ -1,5 +1,7 @@
-#include "threads/synch.h"
+#ifndef PAGE_H
+#define PAGE_H
 
+#include "threads/synch.h"
 
 struct page {
 
@@ -23,3 +25,4 @@ bool page_in (void *fault_addr);
 bool page_out (struct page *);
 bool page_recent (struct page *);
 
+#endif

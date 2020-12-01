@@ -7,7 +7,7 @@
 // A physical frame structure
 struct frame{
     struct lock lock;           // Prevent simultaneous access. 
-    void *kaddr_base;                 // Kernel virtual base address.
+    void *kaddr_base;           // Kernel virtual base address.
     struct page *page;          // Mapped process page, if any.
     struct hash_elem hash_elem; // Hash element for the hash frame table.
   };
