@@ -13,8 +13,11 @@
 
 // Global lock to ensure synchronisation over frame operations.
 static struct lock frames_lock;
+static struct lock eviction_lock;
 // Global hash for executing the change of frames.
 static struct hash frames;
+// List of frames for the clock replacemtn algorithm
+static struct list eviction_list;
 
 int frame_hash (struct hash_elem *);
 bool frame_less (struct hash_elem *, struct hash_elem *);
@@ -23,7 +26,9 @@ bool frame_less (struct hash_elem *, struct hash_elem *);
 void init_frame (void){
 
     lock_init (&frames_lock);
+    lock_init (&eviction_lock);
     hash_init (&frames, frame_hash, frame_less, NULL);
+    list_init (&eviction_list);
             
 }
 
@@ -159,13 +164,24 @@ bool frame_less (struct hash_elem *fr1, struct hash_elem *fr2)
     return fr1_cpy->kaddr_base < fr2_cpy->kaddr_base;
 }
 
-evict(){
+static void evict(){
+    
+    struct frame *victim = NULL;
+    lock_acquire(&eviction_lock);
+    lock_acquire(&frames_lock);
 
-    // evict will do something. void?
-    //-----
-    //some victim will need to be aquired
-    //-----
-    //need to use locks to ensure exclusion
+    while(victim == NULL){
+        // a victim has not been found yet
+
+
+    }
+
+    lock_release(&eviction_lock);
+    lock_release(&frames_lock);
+
+    free_frame(victim);
+
+    
     //-----
     //maintain a ordered list of frames
     //-----
@@ -176,7 +192,5 @@ evict(){
     //if not a victim has been found
     //-----
     // free this victim frame.
-
-    
 
 }

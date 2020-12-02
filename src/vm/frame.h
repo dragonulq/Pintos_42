@@ -12,6 +12,7 @@ struct frame {
     void *kaddr_base;           // Kernel virtual base address.
     struct page *page;          // Mapped process page, if any.
     struct hash_elem hash_elem; // Hash element for the hash frame table.
+    struct list_elem list_elem; // List element for eviction list
   };
 
 void init_frame (void);
