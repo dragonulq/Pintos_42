@@ -2,6 +2,7 @@
 #define PAGE_H
 
 #include "threads/synch.h"
+#include "lib/kernel/hash.h"
 
 struct page {
 
@@ -11,7 +12,17 @@ struct page {
 
     struct frame *frame;    // Frame this page is allocated to
     struct file *file;      // File this page holds data for
+    bool loaded;
+    bool writable;
 };
+//might need to add a status to this
+typedef struct sup_table_entry {
+    struct page *page;
+    uint32_t *pagedir;
+    bool dirty;
+    bool accessed;    
+    struct hash_elem h_elem;
+};	
 
 struct page *allocate_page (void *, bool read_only);
 void deallocate_page (void *vaddr);
@@ -24,5 +35,7 @@ void page_exit (void);
 bool page_in (void *fault_addr);
 bool page_out (struct page *);
 bool page_recent (struct page *);
+
+void init_sup_table (void);
 
 #endif
