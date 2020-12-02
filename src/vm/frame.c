@@ -18,6 +18,7 @@ static struct lock eviction_lock;
 static struct hash frames;
 // List of frames for the clock replacemtn algorithm
 static struct list eviction_list;
+static struct list_elem *next_victim;
 
 int frame_hash (struct hash_elem *);
 bool frame_less (struct hash_elem *, struct hash_elem *);
@@ -164,14 +165,34 @@ bool frame_less (struct hash_elem *fr1, struct hash_elem *fr2)
     return fr1_cpy->kaddr_base < fr2_cpy->kaddr_base;
 }
 
+struct frame *get_next_victim(){
+    if (next_victim == NULL || next_victim == list_end (&eviction_list)){
+        next_victim = list_begin (&eviction_list);
+        }
+    if (next_victim != NULL){
+      // Get the frame struct 
+      struct frame *f = list_entry (next_victim, struct frame, list_elem);
+      return f;
+    }  
+}
+
+static void update_next_victim(){
+    if (next_victim == NULL || next_victim == list_end (&eviction_list) ){
+        next_victim = list_begin (&eviction_list);
+    }else{
+        next_victim = list_next (next_victim);
+    } 
+}
+
 static void evict(){
     
     struct frame *victim = NULL;
     lock_acquire(&eviction_lock);
     lock_acquire(&frames_lock);
-
+  
     while(victim == NULL){
         // a victim has not been found yet
+        get_next_victim();
 
 
     }
