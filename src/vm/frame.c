@@ -158,3 +158,25 @@ bool frame_less (struct hash_elem *fr1, struct hash_elem *fr2)
 
     return fr1_cpy->kaddr_base < fr2_cpy->kaddr_base;
 }
+
+evict(){
+
+    // evict will do something. void?
+    //-----
+    //some victim will need to be aquired
+    //-----
+    //need to use locks to ensure exclusion
+    //-----
+    //maintain a ordered list of frames
+    //-----
+    //if the frame has been recently referenced, 
+    // check page for recently accessed bit.
+    // if so check next frame
+    //-----
+    //if not a victim has been found
+    //-----
+    // free this victim frame.
+
+    
+
+}
