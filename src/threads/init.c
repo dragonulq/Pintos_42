@@ -117,10 +117,11 @@ main (void)
 #ifdef USERPROG
   exception_init ();
   syscall_init ();
+  init_frame ();
 #endif
 
 #ifdef VM
-  init_frame ();
+//  init_frame ();
 #endif
 
   /* Start thread scheduler and enable interrupts. */
