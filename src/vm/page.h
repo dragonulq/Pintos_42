@@ -4,20 +4,27 @@
 #include "threads/synch.h"
 #include "lib/kernel/hash.h"
 
-struct page {
+/*struct page {
 
     void *addr;             // User virtual address
     bool read_only;         // Read-only page
     struct thread *thread;  // Owning thread
-
     struct frame *frame;    // Frame this page is allocated to
     struct file *file;      // File this page holds data for
     bool loaded;
     bool writable;
-};
+}; might come back to this*/ 
 //might need to add a status to this
 typedef struct sup_table_entry {
-    struct page *page;
+    //struct page *page;
+    void *addr;             // User virtual address
+    bool read_only;         // Read-only page
+    struct thread *thread;  // Owning thread
+    struct frame *frame;    // Frame this page is allocated to
+    struct file *file;      // File this page holds data for
+    bool loaded;
+    bool writable;
+    
     uint32_t *pagedir;
     bool dirty;
     bool accessed;    

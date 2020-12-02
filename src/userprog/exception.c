@@ -147,9 +147,25 @@ page_fault (struct intr_frame *f)
   not_present = (f->error_code & PF_P) == 0;
   write = (f->error_code & PF_W) != 0;
   user = (f->error_code & PF_U) != 0;
+  struct page *pg_addr = (struct page*) pg_round_down (fault_addr);
+  struct hash_iterator iter;
+  hash_first (&iter, sup_table);
+  while (hash_next (&iter))
+  {
+      sup_table_entry *e = 
+	      hash_entry (hash_cur (&iter), sup_table_entry, h_elem);
+      if (e->addr == pg_addr)
+      {
+          break;	      
+      }	      
+  }	   
+  
+  /*validate access ...*/
 
+  struct frame *new_frame = (struct frame*) get_frame (PAL_USER | PAL_ZERO);
+  new_frame->sup_entry = e; 
 
-
+  
  /* if (fault_addr == NULL || not_present  || !is_user_vaddr (fault_addr))
   {
       exit (-1);   	  
