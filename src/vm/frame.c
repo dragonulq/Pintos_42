@@ -13,15 +13,11 @@ static size_t frame_cnt;
 
 // Global lock to ensure synchronisation over frame operations.
 static struct lock frames_lock;
-
 // Global hash for executing the change of frames.
 static struct hash frames;
 
 int frame_hash (struct hash_elem *);
 bool frame_less (struct hash_elem *, struct hash_elem *);
-static bool add_page_to_frame (void *);
-static bool delete_page_from_frame (void *);
-static struct frame *find_page_frame (void *);
 
 void init_frame (void){
 
@@ -45,19 +41,6 @@ static bool add_page_to_frame (void *page) {
     return true;
 }
 
-// Returns the pointer of the given page in the hash
-struct frame *find_page_frame (void *page) {
-    struct frame fr;
-    struct hash_elem *e;
-    
-    fr.page = page;
-    e = hash_find (&frames, &fr.hash_elem);
-
-    if (e != NULL)
-        return hash_entry (e, struct frame, hash_elem);
-    return NULL;
-}
-
 // Remove the given page from its frame, returns false if not found
 static bool delete_page_from_frame (void *page) {
     struct frame *fr = find_page_frame (page);
@@ -71,6 +54,18 @@ static bool delete_page_from_frame (void *page) {
     return true;
 }
 
+// Returns the pointer of the given page in the hash
+struct frame *find_page_frame (void *page) {
+    struct frame fr;
+    struct hash_elem *e;
+    
+    fr.page = page;
+    e = hash_find (&frames, &fr.hash_elem);
+
+    if (e != NULL)
+        return hash_entry (e, struct frame, hash_elem);
+    return NULL;
+}
 
 void *get_frame (enum palloc_flags flag) {
     void *page = palloc_get_page (flag);
@@ -86,32 +81,29 @@ void *get_frame (enum palloc_flags flag) {
     return page;
 }
 
-struct frame *find_free_frame(size_t i, struct page *page) {
-    //TODO: adapt to hashes if needed
+// struct frame *find_free_frame(size_t i, struct page *page) {
+//     //TODO: adapt to hashes if needed
 
-    // tries to find a free frame
-    lock_acquire (&frames_lock);
-    for (i = 0; i < frame_cnt; i++) {
-        struct frame *f = &frame_array[i];
-        if (!lock_try_acquire (&f->lock)){
-            // if this frame has been locked,
-            // try the next frame
-            continue;
-            }
-        if (f->page == NULL) {
-            // if the frame is free, allocate it
-            f->page = page;
-            lock_release (&frames_lock);
-            return f;
-        }
-        lock_release (&f->lock);
-    }
-    lock_release (&frames_lock);
-    return NULL;
-}
-
-// Deleted try_frame_allocate - think we already achieve that through
-//                              find_free_frame and add_page_to_frame
+//     // tries to find a free frame
+//     lock_acquire (&frames_lock);
+//     for (i = 0; i < frame_cnt; i++) {
+//         struct frame *f = &frame_array[i];
+//         if (!lock_try_acquire (&f->lock)){
+//             // if this frame has been locked,
+//             // try the next frame
+//             continue;
+//             }
+//         if (f->page == NULL) {
+//             // if the frame is free, allocate it
+//             f->page = page;
+//             lock_release (&frames_lock);
+//             return f;
+//         }
+//         lock_release (&f->lock);
+//     }
+//     lock_release (&frames_lock);
+//     return NULL;
+// }
 
 // Frees a given frame and also deletes the page in it
 void free_frame (struct frame *frame){

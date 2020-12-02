@@ -15,10 +15,17 @@ struct frame {
   };
 
 void init_frame (void);
+
+struct frame *find_page_frame (void *);
 void free_frame (struct frame *);
 void *get_frame (enum palloc_flags flag);
+
+bool add_page_to_frame (void *);
+bool delete_page_from_frame (void *);
+
 void lock_frame (struct page *);
 void unlock_frame (struct frame *);
-struct frame *find_free_frame (size_t i, struct page *page);
+
+//struct frame *find_free_frame (size_t i, struct page *page);
 
 #endif
