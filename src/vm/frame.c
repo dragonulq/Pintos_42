@@ -177,7 +177,7 @@ struct frame *get_next_victim(){
 }
 
 static void update_next_victim(){
-    if (next_victim == NULL || next_victim == list_end (&eviction_list) ){
+    if (next_victim == NULL || next_victim == list_end (&eviction_list)){
         next_victim = list_begin (&eviction_list);
     }else{
         next_victim = list_next (next_victim);
@@ -192,26 +192,25 @@ static void evict(){
   
     while(victim == NULL){
         // a victim has not been found yet
-        get_next_victim();
-
-
-    }
-
-    lock_release(&eviction_lock);
-    lock_release(&frames_lock);
-
-    free_frame(victim);
-
-    
-    //-----
-    //maintain a ordered list of frames
-    //-----
+        struct frame *victim_frame = get_next_victim();
+        ASSERT(victim_frame != NULL);
+        
+        if(true){
+            
     //if the frame has been recently referenced, 
     // check page for recently accessed bit.
     // if so check next frame
     //-----
-    //if not a victim has been found
-    //-----
+            update_next_victim();
+            //try again
+            continue;
+        }
+        victim = victim_frame;
+        //a victim has been found
+    }
+    lock_release(&eviction_lock);
+    lock_release(&frames_lock);
     // free this victim frame.
-
+    
+    free_frame(victim);
 }
