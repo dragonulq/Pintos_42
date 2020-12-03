@@ -148,11 +148,24 @@ page_fault (struct intr_frame *f)
   write = (f->error_code & PF_W) != 0;
   user = (f->error_code & PF_U) != 0;
 
+  check_ptr (fault_addr);
+  if (fault_addr == NULL)
+  {
+      exit (-1);	  
+  }
+  //check the stack access   
   void *pg_addr = pg_round_down (fault_addr);
   page *fault_page = find_page_sup_table (pg_addr);
-
   struct frame *new_frame = (struct frame*) get_frame (PAL_USER | PAL_ZERO);
-
+  if (write && fault_page != NULL && !fault_page->writable)
+  {
+      exit (-1);	  
+  }	  
+  if (load_page (fault_page, new_frame))
+  {
+      return; 	  
+  }	  
+	  
 
   
  /* if (fault_addr == NULL || not_present  || !is_user_vaddr (fault_addr))

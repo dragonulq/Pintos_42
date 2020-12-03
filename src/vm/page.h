@@ -31,10 +31,8 @@ typedef struct file_info {
 typedef struct page {
     enum page_type page_type; 	
     void *addr;             // User virtual address
-    bool read_only;         // Read-only page
     struct thread *thread;  // Owning thread
     struct frame *frame;    // Frame this page is allocated to
-    struct file *file;      // File this page holds data for
     bool loaded;
     bool writable;
     file_info f_info;
@@ -44,7 +42,7 @@ typedef struct page {
     struct list_elem elem;
 };	
 
-struct page *allocate_page (void *, bool read_only);
+struct page *allocate_page (void *, bool writable);
 void deallocate_page (void *vaddr);
 
 bool lock_page (const void *, bool will_write);

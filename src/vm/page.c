@@ -7,18 +7,25 @@ static bool load_file (page *pg);
 static bool load_zero (void *frame);
 static bool load_swap (page *pg);
 
-struct page *allocate_page (void *vaddr, bool read_only){
+struct page *allocate_page (void *vaddr, bool writable){
     
     struct thread *t = thread_current ();
-    struct page *p = malloc (sizeof (struct page *));
+    struct page *p = malloc (sizeof (struct page));
     if (p != NULL) {
       p->addr = pg_round_down (vaddr);
-      p->read_only = read_only;
+      p->writable = writable;
       p->thread = thread_current ();
       p->frame = NULL;     
-      p->file = NULL;
+      p->pagedir = t->pagedir;
+      p->page_type = page_type;
+      p->dirty = false;
+      p->accessed = false;
+      p->f_info.file = NULL;
+      p->f_info.ofs = 0;
+      p->f_info.read_bytes = 0;
+      p->f_info.zero_bytes = 0;
     }
-  return p;
+    return p;
 }
 
 bool
