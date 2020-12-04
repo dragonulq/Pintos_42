@@ -48,6 +48,7 @@ void deallocate_page (void *vaddr);
 bool lock_page (const void *, bool will_write);
 void unlock_page (const void *);
 bool load_page (page *page);
+bool new_stack_page (void *addr);
 page* find_page_sup_table (page *pg);
 
 void page_exit (void);

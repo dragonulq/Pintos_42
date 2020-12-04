@@ -29,32 +29,45 @@ struct page *allocate_page (void *vaddr, bool writable){
 }
 
 bool
-load_page (page *pg, void *frame)
+load_page (page *pg)
 {
     void* new_frame = get_frame (PAL_USER | PAL_ZERO);
     if (pg->page_type == FILE_)
     {
-        success = load_file (pg, frame);
+        success = load_file (pg, new_frame);
     }
     else if (pg->page_type == ZERO)
     {
-	success = load_zero (frame);
+	    success = load_zero (new_frame);
     }
     else 
     {
-        success = load_swap (pg, frame);
+        success = load_swap (pg, new_frame);
     }
     if (success)
     {
-        pagedir_set_page (pg->pagedir, pg, new_frame, pg->writable);   
-	pagedir_set_dirty (pg->pagedir, pg, false);
-	pagedir_set_accessed (pg->pagedir, pg, true);
+        pagedir_set_page (pg->pagedir, pg, new_frame, pg->writable);
+	    pagedir_set_dirty (pg->pagedir, pg, false);
+	    pagedir_set_accessed (pg->pagedir, pg, true);
     }
     else
     {
         free_frame (new_frame);
     }	    
     return success;    
+}
+
+bool
+new_stack_page (void *addr)
+{
+    struct page *new_page = allocate_page (addr, true);
+    struct list *sup_page_table;
+    bool success = load_page(new_page);
+    if (success)
+    {
+        list_push_back (sup_page_table, &new_page->elem);
+    }
+    return success;
 }
 
 static bool
@@ -121,26 +134,7 @@ bool page_recent (struct page *);
 
 
 
-/*void
-init_sup_table (void)
-{
-   hash_init (&sup_table, sup_table_hash, sup_table_less, NULL);
-}
 
-int
-sup_table_hash (struct hash_elem *e)
-{
-    sup_table_entry *t_entry = hash_entry (e, sup_table_entry, h_elem);
-    return hash_int (t_entry->page);
-}
-
-bool
-sup_table_less (struct hash_elem *fst, struct hash_elem *snd)
-{
-    sup_table_entry *t_fst = hash_entry (fst, sup_table_entry, h_elem);
-    sup_table_entry *t_snd = hash_entry (snd, sup_table_entry, h_elem);
-    return t_fst->page->addr < t_snd->page->addr; //maybe order them taking into account dirty,accessed	
-}	*/
 
 
 

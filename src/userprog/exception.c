@@ -2,14 +2,18 @@
 #include <inttypes.h>
 #include <stdio.h>
 #include "userprog/gdt.h"
+#include "threads/loader.h"
 #include "threads/interrupt.h"
 #include "threads/thread.h"
 #include "lib/user/syscall.h"
+#include "threads/vaddr.h"
 /* Number of page faults processed. */
 static long long page_fault_cnt;
 
 static void kill (struct intr_frame *);
 static void page_fault (struct intr_frame *);
+static bool check_stack_access (const void *esp, void *addr);
+
 
 /* Registers handlers for interrupts that can be caused by user
    programs.
@@ -153,34 +157,47 @@ page_fault (struct intr_frame *f)
   {
       exit (-1);	  
   }
-  //check the stack access   
+  //check the stack access
+
   void *pg_addr = pg_round_down (fault_addr);
-  page *fault_page = find_page_sup_table (pg_addr);
+  struct page *fault_page = find_page_sup_table (pg_addr);
   struct frame *new_frame = (struct frame*) get_frame (PAL_USER | PAL_ZERO);
   if (write && fault_page != NULL && !fault_page->writable)
   {
       exit (-1);	  
-  }	  
-  if (load_page (fault_page, new_frame))
+  }
+  if (fault_page != NULL )
   {
-      return; 	  
-  }	  
-	  
+      if (load_page(fault_page, new_frame))
+      {
+          return;
+      }
+      exit (-1);
+  }
+  if (check_stack_access (f->esp, fault_addr))
+  {
+      if(new_stack_page (fault_addr))
+      {
+          return;
+      }
+      exit (-1);
+  }
 
-  
- /* if (fault_addr == NULL || not_present  || !is_user_vaddr (fault_addr))
-  {
-      exit (-1);   	  
-  }*/ 	  
+  // Not sure if we still have to deal with user access.
 
   /* To implement virtual memory, delete the rest of the function
      body, and replace it with code that brings in the page to
      which fault_addr refers. */
- /* printf ("Page fault at %p: %s error %s page in %s context.\n",
+ printf ("Page fault at %p: %s error %s page in %s context.\n",
           fault_addr,
           not_present ? "not present" : "rights violation",
           write ? "writing" : "reading",
           user ? "user" : "kernel");
-  kill (f);*/
+  kill (f);
+}
+static bool
+check_stack_access (const void *esp, void *addr)
+{
+    return is_user_vaddr(addr) && addr >= (esp - 32) && (PHYS_BASE - pg_round_down (addr)) <= STACK_SIZE_LIMIT;
 }
 
