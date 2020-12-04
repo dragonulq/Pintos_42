@@ -6,6 +6,8 @@
 #include "threads/malloc.h"
 #include "threads/palloc.h"
 
+#include "userprog/pagedir.h"
+
 #include "threads/vaddr.h"
 
 // static struct frame *frame_array;
@@ -184,6 +186,14 @@ static void update_next_victim(){
     } 
 }
 
+static bool victim_is_accessed(struct frame *potential_victim){
+    struct page *potential_page = potential_victim->page;
+    if(page is accessed){
+        return true;
+    }
+    return false;
+}
+
 static void evict(){
     
     struct frame *victim = NULL;
@@ -195,7 +205,7 @@ static void evict(){
         struct frame *victim_frame = get_next_victim();
         ASSERT(victim_frame != NULL);
         
-        if(true){
+        if(victim_is_accessed(victim_frame)){
             
     //if the frame has been recently referenced, 
     // check page for recently accessed bit.
