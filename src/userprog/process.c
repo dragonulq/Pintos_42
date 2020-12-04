@@ -709,28 +709,29 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
       uint8_t *kpage = pagedir_get_page (t->pagedir, upage);
       
       if (kpage == NULL){
-        
+       
+	kpage = allocate_page (upage, false);      
         /* Get a new page of memory. */
-        kpage = get_frame (PAL_USER);
+        //kpage = get_frame (PAL_USER);
         if (kpage == NULL){
           return false;
         }
         
-        /* Add the page to the process's address space. */
+        /* Add the page to the process's address space. 
         if (!install_page (upage, kpage, writable)) 
         {
           free_frame (kpage);
           return false; 
         }        
-      }
+      }*/
 
       /* Load data into the page. */
-      if (file_read (file, kpage, page_read_bytes) != (int) page_read_bytes)
+      /*if (file_read (file, kpage, page_read_bytes) != (int) page_read_bytes)
         {
           free_frame (kpage);
           return false; 
         }
-      memset (kpage + page_read_bytes, 0, page_zero_bytes);
+      memset (kpage + page_read_bytes, 0, page_zero_bytes);*/
 
       /* Advance. */
       read_bytes -= page_read_bytes;

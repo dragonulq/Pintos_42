@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include "vm/page.h"
 #include "lib/kernel/hash.h" 
+#include "lib/kernel/list.h"
+
 
 static bool load_file (page *pg);
 static bool load_zero (void *frame);
@@ -24,6 +26,7 @@ struct page *allocate_page (void *vaddr, bool writable){
       p->f_info.ofs = 0;
       p->f_info.read_bytes = 0;
       p->f_info.zero_bytes = 0;
+      list_push_back (sup_table, &p->elem);//might need to synch this in the future
     }
     return p;
 }
@@ -47,8 +50,8 @@ load_page (page *pg)
     if (success)
     {
         pagedir_set_page (pg->pagedir, pg, new_frame, pg->writable);
-	    pagedir_set_dirty (pg->pagedir, pg, false);
-	    pagedir_set_accessed (pg->pagedir, pg, true);
+        pagedir_set_dirty (pg->pagedir, pg, false);
+        pagedir_set_accessed (pg->pagedir, pg, true);
     }
     else
     {
@@ -61,12 +64,10 @@ bool
 new_stack_page (void *addr)
 {
     struct page *new_page = allocate_page (addr, true);
+    if (new_page == NULL)
+	return false;    
     struct list *sup_page_table;
     bool success = load_page(new_page);
-    if (success)
-    {
-        list_push_back (sup_page_table, &new_page->elem);
-    }
     return success;
 }
 

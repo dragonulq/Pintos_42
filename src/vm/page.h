@@ -2,18 +2,7 @@
 #define PAGE_H
 
 #include "threads/synch.h"
-#include "lib/kernel/hash.h"
-
-/*struct page {
-
-    void *addr;             // User virtual address
-    bool read_only;         // Read-only page
-    struct thread *thread;  // Owning thread
-    struct frame *frame;    // Frame this page is allocated to
-    struct file *file;      // File this page holds data for
-    bool loaded;
-    bool writable;
-}; might come back to this*/ 
+#include "lib/kernel/list.h"
 
 enum page_type {
     FILE_,
@@ -50,11 +39,6 @@ void unlock_page (const void *);
 bool load_page (page *page);
 bool new_stack_page (void *addr);
 page* find_page_sup_table (page *pg);
-
 void page_exit (void);
-
-/*bool page_in (void *fault_addr);
-bool page_out (struct page *);
-bool page_recent (struct page *);*/
 
 #endif
