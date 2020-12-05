@@ -3,6 +3,9 @@
 
 #include "threads/synch.h"
 #include "lib/kernel/list.h"
+#include "threads/malloc.h"
+#include "threads/thread.h"
+
 
 enum page_type {
     FILE_,
@@ -15,7 +18,7 @@ typedef struct file_info {
     size_t ofs;
     size_t read_bytes;
     size_t zero_bytes;
-};	
+} file_info;
 
 typedef struct page {
     enum page_type page_type; 	
@@ -24,21 +27,21 @@ typedef struct page {
     struct frame *frame;    // Frame this page is allocated to
     bool loaded;
     bool writable;
-    file_info f_info;
+    struct file_info f_info;
     uint32_t *pagedir;
     bool dirty;
     bool accessed;    
     struct list_elem elem;
-};	
+} page;
 
-struct page *allocate_page (void *, bool writable);
+struct page *allocate_page (void *, bool writable, enum page_type type);
 void deallocate_page (void *vaddr);
 
 bool lock_page (const void *, bool will_write);
 void unlock_page (const void *);
-bool load_page (page *page);
+bool load_page (struct page *page);
 bool new_stack_page (void *addr);
-page* find_page_sup_table (page *pg);
+struct page* find_page_sup_table (struct page *pg);
 void page_exit (void);
 
 #endif

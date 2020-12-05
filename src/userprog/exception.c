@@ -7,12 +7,18 @@
 #include "threads/thread.h"
 #include "lib/user/syscall.h"
 #include "threads/vaddr.h"
+#include "userprog/syscall.h"
+#include "vm/page.h"
+#include "vm/frame.h"
+#include "threads/palloc.h"
+
 /* Number of page faults processed. */
 static long long page_fault_cnt;
 
 static void kill (struct intr_frame *);
 static void page_fault (struct intr_frame *);
 static bool check_stack_access (const void *esp, void *addr);
+static void exception_exit (int status);
 
 
 /* Registers handlers for interrupts that can be caused by user
@@ -124,6 +130,13 @@ kill (struct intr_frame *f)
    description of "Interrupt 14--Page Fault Exception (#PF)" in
    [IA32-v3a] section 5.15 "Exception and Interrupt Reference". */
 static void
+exception_exit (int status)
+{
+    thread_current ()->process->return_status = status;
+    thread_exit ();
+}
+
+static void
 page_fault (struct intr_frame *f) 
 {
   bool not_present;  /* True: not-present page, false: writing r/o page. */
@@ -155,24 +168,24 @@ page_fault (struct intr_frame *f)
   check_ptr (fault_addr);
   if (fault_addr == NULL)
   {
-      exit (-1);	  
+      exception_exit (-1);
   }
   //check the stack access
 
   void *pg_addr = pg_round_down (fault_addr);
   struct page *fault_page = find_page_sup_table (pg_addr);
-  struct frame *new_frame = (struct frame*) get_frame (PAL_USER | PAL_ZERO);
+  //struct frame *new_frame = (struct frame*) get_frame (PAL_USER | PAL_ZERO);
   if (write && fault_page != NULL && !fault_page->writable)
   {
-      exit (-1);	  
+      exception_exit (-1);
   }
   if (fault_page != NULL )
   {
-      if (load_page(fault_page, new_frame))
+      if (load_page (fault_page))
       {
           return;
       }
-      exit (-1);
+      exception_exit (-1);
   }
   if (check_stack_access (f->esp, fault_addr))
   {
@@ -180,7 +193,7 @@ page_fault (struct intr_frame *f)
       {
           return;
       }
-      exit (-1);
+      exception_exit (-1);
   }
 
   // Not sure if we still have to deal with user access.

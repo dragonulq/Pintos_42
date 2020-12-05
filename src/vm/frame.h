@@ -3,6 +3,7 @@
 
 #include "threads/synch.h"
 #include <hash.h>
+#include "threads/palloc.h"
 
 // A physical frame structure
 struct frame{
@@ -12,7 +13,8 @@ struct frame{
     struct hash_elem hash_elem; // Hash element for the hash frame table.
   };
 
-void frame_init (void);
+struct frame *find_free_frame(size_t i, struct page *page);
+void init_frame (void);
 void free_frame (struct frame *);
 void *get_frame (enum palloc_flags flag);
 void lock_frame (struct page *);

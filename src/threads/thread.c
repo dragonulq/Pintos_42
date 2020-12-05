@@ -692,7 +692,8 @@ init_thread (struct thread *t, const char *name, int priority, tid_t tid)
     t->status = THREAD_BLOCKED;
     strlcpy (t->name, name, sizeof t->name);
     t->stack = (uint8_t *) t + PGSIZE;
-
+    lock_init (&t->lock_table);
+    list_init (&t->sup_table);
     t->priority = priority;
     t->old_priority = -1;
     t->donations = 0;

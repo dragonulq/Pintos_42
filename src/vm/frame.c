@@ -91,7 +91,7 @@ void *get_frame (enum palloc_flags flag) {
     void *page = palloc_get_page (flag);
 
     if (page != NULL) {
-        add_page_frame (page);
+        add_page_to_frame (page);
         find_page_frame (page);
     } else {
         PANIC ("Did not do eviction yet");
@@ -122,6 +122,7 @@ struct frame *find_free_frame(size_t i, struct page *page) {
         lock_release (&f->lock);
     }
     lock_release (&frames_lock);
+    return NULL;
 }
 
 // Deleted try_frame_allocate - think we already achieve that through
@@ -167,7 +168,7 @@ void unlock_frame (struct frame *frame){
 int frame_hash (struct hash_elem *fr) {
     struct frame *fr_cpy = hash_entry (fr, struct frame, hash_elem);
     
-    return hash_int (fr_cpy->page);
+    return hash_int ((int) fr_cpy->page);
 }
 
 bool frame_less (struct hash_elem *fr1, struct hash_elem *fr2) 

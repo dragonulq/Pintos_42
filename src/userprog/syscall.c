@@ -39,11 +39,6 @@ static void seek (int *arg_ptr , struct intr_frame *f);
 static void tell (int *arg_ptr , struct intr_frame *f);
 static void close (int *arg_ptr , struct intr_frame *f);
 
-void check_ptr (const void* vaddr);
-void check_str (const void *str);
-void check_buffer (const void* buffer, unsigned size);
-void check_page_ptr(const void *vaddr);
-int get_page_ptr(const void *vaddr);
 
 static const system_call system_calls[] = {
         {"halt" , halt , 0},
