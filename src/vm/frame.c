@@ -188,7 +188,10 @@ static void update_next_victim(){
 
 static bool victim_is_accessed(struct frame *potential_victim){
     struct page *potential_page = potential_victim->page;
-    if(page is accessed){
+    if(pagedir_is_accessed(/*figure out*/)){
+        // set access bit to 0
+        // move to next victim 
+        pagedir_set_accessed(/*figure out*/);
         return true;
     }
     return false;
