@@ -172,7 +172,7 @@ struct frame *get_next_victim(){
         next_victim = list_begin (&eviction_list);
         }
     if (next_victim != NULL){
-      // Get the frame struct 
+      // Get the frame struct corresponding to the list elem
       struct frame *f = list_entry (next_victim, struct frame, list_elem);
       return f;
     }  
@@ -189,8 +189,9 @@ static void update_next_victim(){
 static bool victim_is_accessed(struct frame *potential_victim){
     struct page *potential_page = potential_victim->page;
     if(pagedir_is_accessed(/*figure out*/)){
-        // set access bit to 0
-        // move to next victim 
+        // this page has been recently
+        // accessed, so we set the accessed
+        // bit to 0 and return true 
         pagedir_set_accessed(/*figure out*/);
         return true;
     }
@@ -209,21 +210,21 @@ static void evict(){
         ASSERT(victim_frame != NULL);
         
         if(victim_is_accessed(victim_frame)){
-            
-    //if the frame has been recently referenced, 
-    // check page for recently accessed bit.
-    // if so check next frame
-    //-----
+            // if the victim frame has been 
+            // recently accessed, update next
+            // victim and continue
             update_next_victim();
-            //try again
             continue;
         }
         victim = victim_frame;
-        //a victim has been found
+        // if the victim frame has
+        // not been recently accessed
+        // a victim has been found
     }
     lock_release(&eviction_lock);
     lock_release(&frames_lock);
-    // free this victim frame.
     
     free_frame(victim);
+    // free this victim frame.
+    
 }
