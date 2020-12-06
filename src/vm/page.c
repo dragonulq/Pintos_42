@@ -55,9 +55,10 @@ load_page (page *pg)
     }
     if (success)
     {
-        pagedir_set_page (pg->pagedir, pg, new_frame, pg->writable);
-        pagedir_set_dirty (pg->pagedir, pg, false);
-        pagedir_set_accessed (pg->pagedir, pg, true);
+	pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
+        pagedir_set_page (pg->pagedir, pg->addr, new_frame, pg->writable);
+        pagedir_set_dirty (pg->pagedir, pg->addr, false);
+        pagedir_set_accessed (pg->pagedir, pg->addr, true);
     }
     else
     {
