@@ -321,11 +321,11 @@ check_ptr (const void *vaddr)
     {
         exit (&error, NULL);
     }
-    void *ptr = pagedir_get_page(thread_current()->pagedir, vaddr);
+    /*void *ptr = pagedir_get_page(thread_current()->pagedir, vaddr);
     if (!ptr)
     {
         exit (&error, NULL);
-    }
+    }*/
 
 
 }
