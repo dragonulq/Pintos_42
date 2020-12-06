@@ -188,11 +188,11 @@ static void update_next_victim(){
 
 static bool victim_is_accessed(struct frame *potential_victim){
     struct page *potential_page = potential_victim->page;
-    if(pagedir_is_accessed(/*figure out*/)){
+    if(pagedir_is_accessed(potential_page->pagedir, potential_page->addr)){
         // this page has been recently
         // accessed, so we set the accessed
         // bit to 0 and return true 
-        pagedir_set_accessed(/*figure out*/);
+        pagedir_set_accessed(potential_page->pagedir, potential_page->addr, false);
         return true;
     }
     return false;
