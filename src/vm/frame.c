@@ -167,6 +167,22 @@ bool frame_less (struct hash_elem *fr1, struct hash_elem *fr2)
     return fr1_cpy->kaddr_base < fr2_cpy->kaddr_base;
 }
 
+// Pins a frame given its address
+void pin_frame(void *addr) {
+    struct frame *vf = find_page_frame(addr);
+    if (vf != NULL){
+        vf->pinned = true;
+    }
+}
+
+// Unpins a frame given its address 
+void unpin_frame (void *addr) {
+    struct frame *vf = find_frame (addr);
+    if (vf != NULL){
+        vf->pinned = false;
+    }
+}
+
 struct frame *get_next_victim(){
     if (next_victim == NULL || next_victim == list_end (&eviction_list)){
         next_victim = list_begin (&eviction_list);
