@@ -209,13 +209,14 @@ static void evict(){
         struct frame *victim_frame = get_next_victim();
         ASSERT(victim_frame != NULL);
         
-        if(victim_is_accessed(victim_frame)){
-            // if the victim frame has been 
-            // recently accessed, update next
-            // victim and continue
-            update_next_victim();
-            continue;
-        }
+        
+            if(victim_is_accessed(victim_frame)){
+                // if the victim frame has been 
+                // recently accessed, update next
+                // victim and continue
+                update_next_victim();
+                continue;
+            }
         victim = victim_frame;
         // if the victim frame has
         // not been recently accessed
