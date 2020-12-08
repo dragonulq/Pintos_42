@@ -40,10 +40,10 @@ typedef struct page {
 struct page *allocate_page (void *, bool writable, enum page_type type);
 void deallocate_page (void *vaddr);
 void file_info_init (file_info *f, struct file *file, size_t ofs, 
-		     size_t read_bytes, size_t zero_bytes, int pos);
+		     size_t read_bytes, size_t zero_bytes, size_t pos);
 bool lock_page (const void *, bool will_write);
 void unlock_page (const void *);
-bool load_page (struct page *page);
+bool load_page (struct page *page, void *upage);
 bool new_stack_page (void *addr);
 struct page* find_page_sup_table (struct page *pg);
 void page_exit (void);

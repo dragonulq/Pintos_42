@@ -36,7 +36,7 @@ bool is_valid_wait (pid_t child_tid);
 void termination_message (int exit_status, const char *name);
 int update_own_handler (void);
 void update_children_handlers (void);
-static size_t get_position (struct list *sup_table);
+static size_t get_position (struct list *f_infos);
 
 /* Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
@@ -44,7 +44,7 @@ static size_t get_position (struct list *sup_table);
    thread id, or TID_ERROR if the thread cannot be created. */
 
 tid_t
-process_execute (const char *file_name) 
+process_execute (const char *file_name)
 {
     process *curr = process_current ();
     char *fn_copy;
@@ -63,7 +63,7 @@ process_execute (const char *file_name)
 
     strlcpy (file_name_cpy, file_name, PGSIZE);
     file_name = strtok_r (file_name_cpy, " ", &saveptr);
-    sema_and_exit *exit = (struct sema_and_exit* ) malloc 
+    sema_and_exit *exit = (struct sema_and_exit* ) malloc
                                  (sizeof (struct sema_and_exit));
 
     if (exit == NULL)
@@ -110,7 +110,7 @@ start_process (void *file_name_)
     if_.gs = if_.fs = if_.es = if_.ds = if_.ss = SEL_UDSEG;
     if_.cs = SEL_UCSEG;
     if_.eflags = FLAG_IF | FLAG_MBS;
-    char *fn_copy_argc = malloc (sizeof(char) * (strlen(file_name) + 1)), 
+    char *fn_copy_argc = malloc (sizeof(char) * (strlen(file_name) + 1)),
          *fn_copy_argv = malloc (sizeof(char) * (strlen(file_name) + 1));
 
     if (fn_copy_argc == NULL || fn_copy_argv == NULL)
@@ -119,7 +119,7 @@ start_process (void *file_name_)
         thread_exit();
     }
 
-    char *file_name_cpy2 = (char *) 
+    char *file_name_cpy2 = (char *)
                           malloc (sizeof (char) * (strlen (file_name) +1));
     if (file_name_cpy2 == NULL)
     {
@@ -127,12 +127,12 @@ start_process (void *file_name_)
         thread_exit();
     }
 
-    strlcpy (file_name_cpy2, file_name, strlen (file_name) + 1);                        
+    strlcpy (file_name_cpy2, file_name, strlen (file_name) + 1);
     char *file_name_cpy = strtok_r (file_name_cpy2, " ", &saveptr);
-    
+
     success = load (file_name_cpy, &if_.eip, &if_.esp);
     free (file_name_cpy2);
-    
+
     lock_acquire (curr->own_lock);
     struct list_elem *e = list_begin (curr->parent_list);
     struct list_elem *end = list_end (curr->parent_list);
@@ -145,13 +145,13 @@ start_process (void *file_name_)
            sema_load = &exit->sema_load;
            exit->loaded_executable = success;
            break;
-       }     
+       }
     }
     lock_release (curr->own_lock);
-    ASSERT (sema_load != NULL);    
+    ASSERT (sema_load != NULL);
     sema_up (sema_load);
 
-    if (!success) 
+    if (!success)
     {
         palloc_free_page (file_name);
         thread_current ()->process->return_status = -1;
@@ -169,7 +169,7 @@ start_process (void *file_name_)
     free (fn_copy_argc);
 
     // Parsing the given arguments and adding each one of them onto the stack.
-    uint32_t *argv[argc + 1]; 
+    uint32_t *argv[argc + 1];
     int i = 0;
     saveptr = NULL;
     strlcpy (fn_copy_argv, file_name, strlen (file_name) + 1);
@@ -242,8 +242,8 @@ start_process (void *file_name_)
  * For now, it does nothing. */
 
 int
-process_wait (pid_t child_tid) 
-{ 
+process_wait (pid_t child_tid)
+{
     process *curr = process_current ();
     int result = -1;
     lock_acquire (curr->children_lock);
@@ -262,7 +262,7 @@ process_wait (pid_t child_tid)
         {
             break;
         }
-        exit = NULL;    
+        exit = NULL;
     }
     lock_release (curr->children_lock);
     ASSERT (exit != NULL);
@@ -274,7 +274,7 @@ process_wait (pid_t child_tid)
     {
         list_remove (&exit->elem);
         free (exit);
-    }     
+    }
     lock_release (curr->children_lock);
     return result;
 }
@@ -307,23 +307,23 @@ update_own_handler (void)
                     if (list_empty (curr->parent_list))
                     {
                         free (curr->parent_list);
-                        free (curr->own_lock);    
+                        free (curr->own_lock);
                     }
-                    return result;  
+                    return result;
                 }
             }
             else
             {
                 sema_up (&exit->sema_wait);
             }
-            break;        
+            break;
         }
         e = list_next (e);
     }
     lock_release (curr->own_lock);
     ASSERT (result != UNUSED_ERROR_CODE);
     return result;
-}  
+}
 
 
 void
@@ -355,7 +355,7 @@ update_children_handlers (void)
         return;
     }
     lock_release (curr->children_lock);
-}  
+}
 
 void
 process_exit (void)
@@ -366,7 +366,7 @@ process_exit (void)
        to the kernel-only page directory. */
       process *curr = process_current ();
       pd = cur->pagedir;
-      if (pd != NULL) 
+      if (pd != NULL)
       {
         /* Correct ordering here is crucial.  We must set
            cur->pagedir to NULL before switching page directories,
@@ -386,7 +386,7 @@ process_exit (void)
       int exit_status = UNUSED_ERROR_CODE;
       char *name = curr->name;
       if (cur != initial_thread)
-      {   
+      {
           exit_status = update_own_handler ();
       }
       else
@@ -424,8 +424,8 @@ void
 free_process (process *p)
 {
     free (p->name);
-    free (p);    
-} 
+    free (p);
+}
 
 void
 termination_message (int exit_status, const char *name)
@@ -508,7 +508,7 @@ static bool load_segment (struct file *file, off_t ofs, uint8_t *upage,
    and its initial stack pointer into *ESP.
    Returns true if successful, false otherwise. */
 bool
-load (const char *file_name, void (**eip) (void), void **esp) 
+load (const char *file_name, void (**eip) (void), void **esp)
 {
   struct thread *t = thread_current ();
   struct Elf32_Ehdr ehdr;
@@ -519,20 +519,20 @@ load (const char *file_name, void (**eip) (void), void **esp)
 
   /* Allocate and activate page directory. */
   t->pagedir = pagedir_create ();
-  if (t->pagedir == NULL) 
+  if (t->pagedir == NULL)
     goto done;
   process_activate ();
 
   /* Open executable file. */
   filesys_lock ();
   file = filesys_open (file_name);
-  if (file == NULL) 
+  if (file == NULL)
   {
       printf ("load: %s: open failed\n", file_name);
-      goto done; 
+      goto done;
   }
   file_deny_write (file);
-  process_current ()->executable = file;  
+  process_current ()->executable = file;
 
   /* Read and verify executable header. */
   if (file_read (file, &ehdr, sizeof ehdr) != sizeof ehdr
@@ -541,15 +541,15 @@ load (const char *file_name, void (**eip) (void), void **esp)
       || ehdr.e_machine != 3
       || ehdr.e_version != 1
       || ehdr.e_phentsize != sizeof (struct Elf32_Phdr)
-      || ehdr.e_phnum > 1024) 
+      || ehdr.e_phnum > 1024)
     {
       printf ("load: %s: error loading executable\n", file_name);
-      goto done; 
+      goto done;
     }
 
   /* Read program headers. */
   file_ofs = ehdr.e_phoff;
-  for (i = 0; i < ehdr.e_phnum; i++) 
+  for (i = 0; i < ehdr.e_phnum; i++)
     {
       struct Elf32_Phdr phdr;
 
@@ -560,7 +560,7 @@ load (const char *file_name, void (**eip) (void), void **esp)
       if (file_read (file, &phdr, sizeof phdr) != sizeof phdr)
         goto done;
       file_ofs += sizeof phdr;
-      switch (phdr.p_type) 
+      switch (phdr.p_type)
         {
         case PT_NULL:
         case PT_NOTE:
@@ -574,7 +574,7 @@ load (const char *file_name, void (**eip) (void), void **esp)
         case PT_SHLIB:
           goto done;
         case PT_LOAD:
-          if (validate_segment (&phdr, file)) 
+          if (validate_segment (&phdr, file))
             {
               bool writable = (phdr.p_flags & PF_W) != 0;
               uint32_t file_page = phdr.p_offset & ~PGMASK;
@@ -589,7 +589,7 @@ load (const char *file_name, void (**eip) (void), void **esp)
                   zero_bytes = (ROUND_UP (page_offset + phdr.p_memsz, PGSIZE)
                                 - read_bytes);
                 }
-              else 
+              else
                 {
                   /* Entirely zero.
                      Don't read anything from disk. */
@@ -632,24 +632,24 @@ static bool install_page (void *upage, void *kpage, bool writable);
 /* Checks whether PHDR describes a valid, loadable segment in
    FILE and returns true if so, false otherwise. */
 static bool
-validate_segment (const struct Elf32_Phdr *phdr, struct file *file) 
+validate_segment (const struct Elf32_Phdr *phdr, struct file *file)
 {
   /* p_offset and p_vaddr must have the same page offset. */
-  if ((phdr->p_offset & PGMASK) != (phdr->p_vaddr & PGMASK)) 
-    return false; 
+  if ((phdr->p_offset & PGMASK) != (phdr->p_vaddr & PGMASK))
+    return false;
 
   /* p_offset must point within FILE. */
-  if (phdr->p_offset > (Elf32_Off) file_length (file)) 
+  if (phdr->p_offset > (Elf32_Off) file_length (file))
     return false;
 
   /* p_memsz must be at least as big as p_filesz. */
-  if (phdr->p_memsz < phdr->p_filesz) 
-    return false; 
+  if (phdr->p_memsz < phdr->p_filesz)
+    return false;
 
   /* The segment must not be empty. */
   if (phdr->p_memsz == 0)
     return false;
-  
+
   /* The virtual memory region must both start and end within the
      user address space range. */
   if (!is_user_vaddr ((void *) phdr->p_vaddr))
@@ -696,20 +696,19 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
     ASSERT(ofs % PGSIZE == 0);
 
     file_seek(file, ofs);
-    size_t pos = get_position (&thread_current ()->sup_table);
+
     while (read_bytes > 0 || zero_bytes > 0) {
         /* Calculate how to fill this page.
            We will read PAGE_READ_BYTES bytes from FILE
            and zero the final PAGE_ZERO_BYTES bytes. */
-        size_t page_read_bytes = (pos + read_bytes) < PGSIZE ? (pos + read_bytes) : (PGSIZE - pos);
-        size_t page_zero_bytes = PGSIZE - page_read_bytes;
+
 
         /* Check if virtual page already allocated */
         struct thread *t = thread_current();
         //uint8_t *kpage = pagedir_get_page (t->pagedir, upage);
         void *kpage = pagedir_get_page(t->pagedir, upage);
-	struct page *new_pg = NULL;  
-        if (kpage == NULL) 
+	struct page *new_pg = NULL;
+        if (kpage == NULL)
         {
            // kpage = allocate_page(upage, false, ZERO);
 	    new_pg = allocate_page (upage, writable, ZERO);
@@ -729,13 +728,16 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
         }
 	else
 	{
-	    new_pg = find_page_sup_table (upage);	
+	    new_pg = find_page_sup_table (upage);
 	}
 	ASSERT (new_pg != NULL);
-        struct list *f_infos = &new_pg->f_infos;
+	size_t pos = get_position (&new_pg->f_infos);
+	size_t page_read_bytes = (pos + read_bytes) < PGSIZE ? (pos + read_bytes) : (PGSIZE - pos);
+	size_t page_zero_bytes = (PGSIZE - page_read_bytes - pos) > 0 ? (PGSIZE - page_read_bytes - pos) : 0;
+	struct list *f_infos = &new_pg->f_infos;
 	file_info *f_info = malloc (sizeof (file_info)); //check..
         file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, pos);
-        list_push_back (f_infos, &f_info->f_elem);	
+        list_push_back (f_infos, &f_info->f_elem);
 
             /* Load data into the page. */
             /*if (file_read (file, kpage, page_read_bytes) != (int) page_read_bytes)
@@ -756,14 +758,14 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
 /* Create a minimal stack by mapping a zeroed page at the top of
    user virtual memory. */
 static bool
-setup_stack (void **esp) 
+setup_stack (void **esp)
 {
   //uint8_t *kpage;
   void *kpage;
   bool success = false;
 
   kpage = get_frame (PAL_USER | PAL_ZERO);
-  if (kpage != NULL) 
+  if (kpage != NULL)
     {
       success = install_page (((uint8_t *) PHYS_BASE) - PGSIZE, kpage, true);
       if (success)
@@ -798,7 +800,7 @@ install_page (void *upage, void *kpage, bool writable)
 process*
 process_current (void)
 {
-    return thread_current ()->process;      
+    return thread_current ()->process;
 }
 
 /*process*
@@ -819,7 +821,7 @@ get_process_from_tid (tid_t tid)
     }    
     intr_set_level (old_level); 
     return result;
-} */   
+} */
 
 #define MAX_NAME_LENGTH 16
 
@@ -879,23 +881,23 @@ init_sema_and_exit (sema_and_exit *exit_status)
     sema_init (&exit_status->sema_wait, 0);
     sema_init (&exit_status->sema_load, 0);
     exit_status->parent_done_with_sema = false;
-    exit_status->child_done_with_sema = false;     
+    exit_status->child_done_with_sema = false;
     exit_status->loaded_executable = false;
 }
 
-bool 
+bool
 is_valid_wait (pid_t child_tid)
 {
     process *curr = process_current ();
     struct list_elem *e = list_begin (curr->children_exit_handlers);
     struct list_elem *end = list_end (curr->children_exit_handlers);
-    for (;e != end; e = list_next (e)) 
+    for (;e != end; e = list_next (e))
     {
         sema_and_exit *exit = list_entry (e, struct sema_and_exit, elem);
         if (exit->pid == child_tid && !exit->parent_done_with_sema)
-        {     
+        {
             return true;
-        }  
+        }
     }
     return false;
 }
@@ -910,29 +912,29 @@ get_thread_from_tid (pid_t pid)
     for (; e != end; e = list_next (e))
     {
         t = list_entry (e, struct thread, allelem);
-        if (t->tid == pid) 
+        if (t->tid == pid)
         {
             break;
-        }    
-    }    
+        }
+    }
     intr_set_level (old_level);
     return t;
 }
 
 /*This should be a small list*/
-static size_t 
-get_position (struct list *sup_table)
+static size_t
+get_position (struct list *f_infos)
 {
-    int result = 0;
-    struct list_elem *e = list_begin (sup_table);
-    struct list_elem *end = list_end (sup_table);
+    size_t result = 0;
+    struct list_elem *e = list_begin (f_infos);
+    struct list_elem *end = list_end (f_infos);
     for (; e != end; e = list_next (e))
     {
-        file_info *f = list_entry (e, file_info, f_elem);
-        result += f->read_bytes;
-        result += f->zero_bytes;	
-    }	    
-    return result;    
+            file_info *f = list_entry (e, file_info, f_elem);
+            result += f->read_bytes;
+            result += f->zero_bytes;
+    }
+    return result;
 }	
 
 

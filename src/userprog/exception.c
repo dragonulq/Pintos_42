@@ -181,7 +181,7 @@ page_fault (struct intr_frame *f)
   }
   if (fault_page != NULL )
   {
-      if (load_page (fault_page))
+      if (load_page (fault_page, fault_addr))
       {
           return;
       }

@@ -10,10 +10,10 @@
 #include <stdio.h>
 
 
-static bool load_file (page *pg, void *frame, size_t pos);
+static bool load_file (page *pg, void *frame, file_info *f_info);
 static bool load_zero (void *frame);
 static bool load_swap (page *pg);
-static size_t position_to_write_at (struct list *file_infos, void *upage);
+static file_info* position_to_write_at (struct list *file_infos, void *upage);
 
 struct page*
 allocate_page (void *vaddr, bool writable, enum page_type type)
@@ -42,11 +42,11 @@ load_page (page *pg, void *upage)
 {
     bool success;
     void* new_frame = get_frame (PAL_USER | PAL_ZERO);
-    size_t pos = position_to_write_at (&pg->f_infos, upage);
-    ASSERT (pos != -1);
+    file_info *f_info = position_to_write_at (&pg->f_infos, upage);
+    ASSERT (f_info != NULL);
     if (pg->page_type == FILE_)
     {
-        success = load_file (pg, new_frame, pos);
+        success = load_file (pg, new_frame, f_info);
     }
     else if (pg->page_type == ZERO)
     {
@@ -58,7 +58,7 @@ load_page (page *pg, void *upage)
     }
     if (success)
     {
-	pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
+	    pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
         pagedir_set_page (pg->pagedir, pg->addr, new_frame, pg->writable);
         pagedir_set_dirty (pg->pagedir, pg->addr, false);
         pagedir_set_accessed (pg->pagedir, pg->addr, true);
@@ -80,23 +80,23 @@ new_stack_page (void *addr)
 }
 
 static bool
-load_file (page *pg, void *frame, size_t pos)
+load_file (page *pg, void *frame, file_info *f_info)
 {
-    file_seek (pg->f_info.file, pg->f_info.ofs);
-    int bytes_read = file_read (pg->f_info.file, frame + pos, pg->f_info.read_bytes);
-    if (bytes_read != pg->f_info.read_bytes)
+    file_seek (f_info->file, f_info->ofs);
+    int bytes_read = file_read (f_info->file, frame + f_info->pos, f_info->read_bytes);
+    if (bytes_read != f_info->read_bytes)
     {
         free_frame (frame);
         return false;	
     }
-    memset (frame + pos + bytes_read, 0, pg->f_info.zero_bytes);    
+    memset (frame + f_info->pos + bytes_read, 0, f_info->zero_bytes);
     return true;	
 }	
 	
 static bool
 load_zero (void* frame)
 {
-    memset (frame, 0, PGSIZE);    	
+    memset (frame, 0, PGSIZE);
     return true;
 }	
 
@@ -138,10 +138,9 @@ file_info_init (file_info *f, struct file *file, size_t ofs,
 }
 
 
-static size_t
+static file_info*
 position_to_write_at (struct list *file_infos, void *upage)
 {
-    size_t result = -1;
     struct list_elem *e = list_begin (file_infos);
     struct list_elem *end = list_end (file_infos);
     for (; e != end; e = list_next (e))
@@ -149,11 +148,11 @@ position_to_write_at (struct list *file_infos, void *upage)
 	file_info *f = list_entry (e, file_info, f_elem);
 	if (f->upage == upage)
 	{
-	    return f->pos;
+	    return f;
 	}    
  
     }	    
-    return result;    
+    return NULL;
 }    
 
 void deallocate_page (void *vaddr);
