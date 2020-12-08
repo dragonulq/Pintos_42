@@ -8,7 +8,7 @@
 
 #include "threads/vaddr.h"
 
-// static struct frame *frame_array;
+static struct frame *frame_array;
 // static size_t frame_cnt;
 
 // Global lock to ensure synchronisation over frame operations.
@@ -18,6 +18,9 @@ static struct hash frames;
 
 int frame_hash (struct hash_elem *);
 bool frame_less (struct hash_elem *, struct hash_elem *);
+static bool add_page_to_frame (void *);
+static bool delete_page_from_frame (void *);
+static struct frame *find_page_frame (void *);
 
 // Initialises the frame table
 void init_frame (void){
@@ -74,7 +77,6 @@ void *get_frame (enum palloc_flags flag) {
     if (page != NULL) {
         add_page_to_frame (page);
         //find_page_frame (page);
-        //function is void, why are we returning?
     } else {
         PANIC ("Did not do eviction yet");
     }
