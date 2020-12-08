@@ -8,6 +8,7 @@ struct page {
     void *addr;             // User virtual address
     bool read_only;         // Read-only page
     struct thread *thread;  // Owning thread
+    uint32_t *pagedir;
 
     struct frame *frame;    // Frame this page is allocated to
     struct file *file;      // File this page holds data for

@@ -22,6 +22,7 @@ void free_frame (struct frame *);
 void *get_frame (enum palloc_flags flag);
 void lock_frame (struct page *);
 void unlock_frame (struct frame *);
+struct frame *get_next_victim ();
 
 //struct frame *find_free_frame (size_t i, struct page *page);
 
