@@ -6,6 +6,8 @@
 #include "threads/malloc.h"
 #include "threads/palloc.h"
 
+#include "userprog/pagedir.h"
+
 #include "threads/vaddr.h"
 
 static struct frame *frame_array;
@@ -13,8 +15,12 @@ static struct frame *frame_array;
 
 // Global lock to ensure synchronisation over frame operations.
 static struct lock frames_lock;
+static struct lock eviction_lock;
 // Global hash for executing the change of frames.
 static struct hash frames;
+// List of frames for the clock replacemtn algorithm
+static struct list eviction_list;
+static struct list_elem *next_victim;
 
 int frame_hash (struct hash_elem *);
 bool frame_less (struct hash_elem *, struct hash_elem *);
@@ -26,7 +32,9 @@ static struct frame *find_page_frame (void *);
 void init_frame (void){
 
     lock_init (&frames_lock);
+    lock_init (&eviction_lock);
     hash_init (&frames, frame_hash, frame_less, NULL);
+    list_init (&eviction_list);
             
 }
 
@@ -159,4 +167,82 @@ bool frame_less (struct hash_elem *fr1, struct hash_elem *fr2)
     struct frame *fr2_cpy = hash_entry (fr2, struct frame, hash_elem);
 
     return fr1_cpy->kaddr_base < fr2_cpy->kaddr_base;
+}
+
+// Pins a frame given its address
+void pin_frame(void *addr) {
+    struct frame *vf = find_page_frame(addr);
+    if (vf != NULL){
+        vf->pinned = true;
+    }
+}
+
+// Unpins a frame given its address 
+void unpin_frame (void *addr) {
+    struct frame *vf = find_frame (addr);
+    if (vf != NULL){
+        vf->pinned = false;
+    }
+}
+
+struct frame *get_next_victim(){
+    if (next_victim == NULL || next_victim == list_end (&eviction_list)){
+        next_victim = list_begin (&eviction_list);
+        }
+    if (next_victim != NULL){
+      // Get the frame struct corresponding to the list elem
+      struct frame *f = list_entry (next_victim, struct frame, list_elem);
+      return f;
+    }  
+}
+
+static void update_next_victim(){
+    if (next_victim == NULL || next_victim == list_end (&eviction_list)){
+        next_victim = list_begin (&eviction_list);
+    }else{
+        next_victim = list_next (next_victim);
+    } 
+}
+
+static bool victim_is_accessed(struct frame *potential_victim){
+    struct page *potential_page = potential_victim->page;
+    if(pagedir_is_accessed(potential_page->pagedir, potential_page->addr)){
+        // this page has been recently
+        // accessed, so we set the accessed
+        // bit to 0 and return true 
+        pagedir_set_accessed(potential_page->pagedir, potential_page->addr, false);
+        return true;
+    }
+    return false;
+}
+
+static void evict(){
+    
+    struct frame *victim = NULL;
+    lock_acquire(&eviction_lock);
+    lock_acquire(&frames_lock);
+  
+    while(victim == NULL){
+        // a victim has not been found yet
+        struct frame *victim_frame = get_next_victim();
+        ASSERT(victim_frame != NULL);
+        
+        if(victim_frame->pinned || victim_is_accessed(victim_frame)){
+                // if the victim frame has been 
+                // recently accessed, update next
+                // victim and continue
+                update_next_victim();
+                continue;
+            }
+        victim = victim_frame;
+        // if the victim frame has
+        // not been recently accessed
+        // a victim has been found
+    }
+    lock_release(&eviction_lock);
+    lock_release(&frames_lock);
+    
+    free_frame(victim);
+    // free this victim frame.
+    
 }
