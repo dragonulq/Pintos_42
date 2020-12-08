@@ -10,12 +10,14 @@
 #include <stdio.h>
 
 
-static bool load_file (page *pg, void *frame);
+static bool load_file (page *pg, void *frame, size_t pos);
 static bool load_zero (void *frame);
 static bool load_swap (page *pg);
+static size_t position_to_write_at (struct list *file_infos, void *upage);
 
-struct page *allocate_page (void *vaddr, bool writable, enum page_type type){
-    
+struct page*
+allocate_page (void *vaddr, bool writable, enum page_type type)
+{    
     struct thread *t = thread_current ();
     struct page *p = malloc (sizeof (struct page));
     if (p != NULL) {
@@ -27,27 +29,28 @@ struct page *allocate_page (void *vaddr, bool writable, enum page_type type){
       p->page_type = type;
       p->dirty = false;
       p->accessed = false;
-      p->f_info.file = NULL;
-      p->f_info.ofs = 0;
-      p->f_info.read_bytes = 0;
-      p->f_info.zero_bytes = 0;
+      list_init (&p->f_infos);
       list_push_back (&t->sup_table, &p->elem);//might need to synch this in the future
     }
     return p;
 }
 
+
+
 bool
-load_page (page *pg)
+load_page (page *pg, void *upage)
 {
     bool success;
     void* new_frame = get_frame (PAL_USER | PAL_ZERO);
+    size_t pos = position_to_write_at (&pg->f_infos, upage);
+    ASSERT (pos != -1);
     if (pg->page_type == FILE_)
     {
-        success = load_file (pg, new_frame);
+        success = load_file (pg, new_frame, pos);
     }
     else if (pg->page_type == ZERO)
     {
-	    success = load_zero (new_frame);
+	success = load_zero (new_frame);
     }
     else 
     {
@@ -73,22 +76,20 @@ new_stack_page (void *addr)
     struct page *new_page = allocate_page (addr, true, ZERO);
     if (new_page == NULL)
 	return false;    
-    //struct list *sup_page_table;
-    bool success = load_page(new_page);
-    return success;
+    return load_page (new_page, addr);
 }
 
 static bool
-load_file (page *pg, void *frame)
+load_file (page *pg, void *frame, size_t pos)
 {
     file_seek (pg->f_info.file, pg->f_info.ofs);
-    int bytes_read = file_read (pg->f_info.file, frame, pg->f_info.read_bytes);
-    if (bytes_read !=  pg->f_info.read_bytes)
+    int bytes_read = file_read (pg->f_info.file, frame + pos, pg->f_info.read_bytes);
+    if (bytes_read != pg->f_info.read_bytes)
     {
         free_frame (frame);
         return false;	
     }
-    memset (frame + bytes_read, 0, pg->f_info.zero_bytes);    
+    memset (frame + pos + bytes_read, 0, pg->f_info.zero_bytes);    
     return true;	
 }	
 	
@@ -123,7 +124,37 @@ find_page_sup_table (page *pg)
     }	    
     lock_release (&thread_current ()->lock_table);
     return result;    
-}	
+}
+
+void 
+file_info_init (file_info *f, struct file *file, size_t ofs, 
+		size_t read_bytes, size_t zero_bytes, size_t pos)
+{
+    f->file = file;
+    f->ofs = ofs;
+    f->read_bytes = read_bytes;
+    f->zero_bytes = zero_bytes;
+    f->pos = pos;
+}
+
+
+static size_t
+position_to_write_at (struct list *file_infos, void *upage)
+{
+    size_t result = -1;
+    struct list_elem *e = list_begin (file_infos);
+    struct list_elem *end = list_end (file_infos);
+    for (; e != end; e = list_next (e))
+    {
+	file_info *f = list_entry (e, file_info, f_elem);
+	if (f->upage == upage)
+	{
+	    return f->pos;
+	}    
+ 
+    }	    
+    return result;    
+}    
 
 void deallocate_page (void *vaddr);
 
@@ -131,8 +162,6 @@ bool lock_page (const void *, bool will_write);
 void unlock_page (const void *);
 
 void page_exit (void);
-int sup_table_hash (struct hash_elem *entry);
-bool sup_table_less (struct hash_elem *fst, struct hash_elem *snd);
 bool page_in (void *fault_addr);
 bool page_out (struct page *);
 bool page_recent (struct page *);

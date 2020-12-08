@@ -36,7 +36,7 @@ bool is_valid_wait (pid_t child_tid);
 void termination_message (int exit_status, const char *name);
 int update_own_handler (void);
 void update_children_handlers (void);
-
+static size_t get_position (struct list *sup_table);
 
 /* Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
@@ -696,24 +696,27 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
     ASSERT(ofs % PGSIZE == 0);
 
     file_seek(file, ofs);
+    size_t pos = get_position (&thread_current ()->sup_table);
     while (read_bytes > 0 || zero_bytes > 0) {
         /* Calculate how to fill this page.
            We will read PAGE_READ_BYTES bytes from FILE
            and zero the final PAGE_ZERO_BYTES bytes. */
-        size_t page_read_bytes = read_bytes < PGSIZE ? read_bytes : PGSIZE;
+        size_t page_read_bytes = (pos + read_bytes) < PGSIZE ? (pos + read_bytes) : (PGSIZE - pos);
         size_t page_zero_bytes = PGSIZE - page_read_bytes;
 
         /* Check if virtual page already allocated */
         struct thread *t = thread_current();
         //uint8_t *kpage = pagedir_get_page (t->pagedir, upage);
         void *kpage = pagedir_get_page(t->pagedir, upage);
+	struct page *new_pg = NULL;  
+        if (kpage == NULL) 
+        {
+           // kpage = allocate_page(upage, false, ZERO);
+	    new_pg = allocate_page (upage, writable, ZERO);
 
-        if (kpage == NULL) {
-
-            kpage = allocate_page(upage, false, ZERO);
             /* Get a new page of memory. */
             //kpage = get_frame (PAL_USER);
-            if (kpage == NULL) {
+            if (/*kpage*/ new_pg == NULL) {
                 return false;
             }
 
@@ -722,8 +725,17 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
             {
               free_frame (kpage);
               return false;
-            }
-          }*/
+            }*/
+        }
+	else
+	{
+	    new_pg = find_page_sup_table (upage);	
+	}
+	ASSERT (new_pg != NULL);
+        struct list *f_infos = &new_pg->f_infos;
+	file_info *f_info = malloc (sizeof (file_info)); //check..
+        file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, pos);
+        list_push_back (f_infos, &f_info->f_elem);	
 
             /* Load data into the page. */
             /*if (file_read (file, kpage, page_read_bytes) != (int) page_read_bytes)
@@ -738,7 +750,6 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
             zero_bytes -= page_zero_bytes;
             upage += PGSIZE;
         }
-    }
     return true;
 }
 
@@ -907,3 +918,30 @@ get_thread_from_tid (pid_t pid)
     intr_set_level (old_level);
     return t;
 }
+
+/*This should be a small list*/
+static size_t 
+get_position (struct list *sup_table)
+{
+    int result = 0;
+    struct list_elem *e = list_begin (sup_table);
+    struct list_elem *end = list_end (sup_table);
+    for (; e != end; e = list_next (e))
+    {
+        file_info *f = list_entry (e, file_info, f_elem);
+        result += f->read_bytes;
+        result += f->zero_bytes;	
+    }	    
+    return result;    
+}	
+
+
+
+
+
+
+
+
+
+
+

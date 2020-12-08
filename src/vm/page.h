@@ -18,6 +18,9 @@ typedef struct file_info {
     size_t ofs;
     size_t read_bytes;
     size_t zero_bytes;
+    struct list_elem f_elem;
+    int pos;                 // page position in which we start writing    
+    void *upage;             // The address at which the fault occured
 } file_info;
 
 typedef struct page {
@@ -27,7 +30,7 @@ typedef struct page {
     struct frame *frame;    // Frame this page is allocated to
     bool loaded;
     bool writable;
-    struct file_info f_info;
+    struct list f_infos;
     uint32_t *pagedir;
     bool dirty;
     bool accessed;    
@@ -36,7 +39,8 @@ typedef struct page {
 
 struct page *allocate_page (void *, bool writable, enum page_type type);
 void deallocate_page (void *vaddr);
-
+void file_info_init (file_info *f, struct file *file, size_t ofs, 
+		     size_t read_bytes, size_t zero_bytes, int pos);
 bool lock_page (const void *, bool will_write);
 void unlock_page (const void *);
 bool load_page (struct page *page);
