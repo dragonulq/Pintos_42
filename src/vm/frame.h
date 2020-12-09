@@ -5,16 +5,19 @@
 #include "threads/thread.h"
 #include "threads/synch.h"
 #include <hash.h>
+#include <stdbool.h>
 
 // A physical frame structure
 struct frame {
-    struct lock lock;           // Prevent simultaneous access. 
+    struct lock lock;           // Prevent simultaneous access.
+    struct lock map_lock;      // Lock for page map list.
     void *kaddr_base;           // Kernel virtual base address.
-    struct page *page;          // Mapped process page, if any.
+    struct page *phys_addr;     // Physical address of the frame.
     struct hash_elem hash_elem; // Hash element for the hash frame table.
-    struct list_elem list_elem; // List element for eviction list
-    bool pinned;                // Prevent a frame from being evicted
-  };
+    struct list_elem list_elem; // List element for eviction list.
+    struct list pages;          // Pages mapped to current frame.
+    bool pinned;                // Prevent a frame from being evicted. 
+};
 
 void init_frame (void);
 void free_frame (struct frame *);
@@ -24,6 +27,7 @@ void unlock_frame (struct frame *);
 struct frame *get_next_victim (void);
 void pin_frame (void *addr);
 void unpin_frame (void *addr);
+bool map_page_to_frame (struct page *, void *);
 
 //struct frame *find_free_frame (size_t i, struct page *page);
 

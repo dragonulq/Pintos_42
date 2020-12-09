@@ -12,6 +12,7 @@ struct page {
 
     struct frame *frame;    // Frame this page is allocated to
     struct file *file;      // File this page holds data for
+    struct list_elem frame_elem; // Frame element for mapping page to frame
 };
 
 struct page *allocate_page (void *, bool read_only);
