@@ -28,7 +28,7 @@ void init_mmfile(void) {
 }
 
 
-struct mmfile *find_mfile(mapid_t mapid){
+struct mmfile *find_mmfile(mapid_t mapid){
 
     struct mmfile mapped_file;
     struct hash_elem *element;
@@ -41,14 +41,41 @@ struct mmfile *find_mfile(mapid_t mapid){
     return NULL;
 }
 
-void insert_mmfile (mapid_t, int, void *, void *);
+void insert_mmfile (mapid_t mapid, int fd, void *addr){
+     
+     struct mmfile *mapped_file = (struct mmfile *) malloc (sizeof (struct mmfile));
+     if(mapped_file ==  NULL){
+         return;
+     }
+     mapped_file->mapid = mapid;
+     mapped_file->fd = fd;
+     mapped_file->addr = addr;
 
-bool delete_mmfile (mapid_t);
+     lock_acquire(&mmfile_lock);
 
+     hash_insert(&mmfile_hash, &mapped_file->hash_elem);
 
+     lock_release(&mmfile_lock);
+  
+}
 
+bool delete_mmfile (mapid_t mapid){
+    
+    struct mmfile *mapped_file = find_mmfile(mapid);
+    if (mapped_file == NULL){
+        return false;
+    }
+    
+    lock_acquire (&mmfile_lock);
 
+    hash_delete (&mmfile_hash, &mapped_file->hash_elem);
+    free (mapped_file);
+    
+    lock_release (&mmfile_lock);
 
+    return true; 
+
+}
 
 //mapid_t mmap (int fd, void *addr);
 //void munmap (mapid_t mapping);
