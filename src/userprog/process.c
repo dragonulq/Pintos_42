@@ -707,7 +707,11 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
         /* Check if virtual page already allocated */
         struct thread *t = thread_current();
         //uint8_t *kpage = pagedir_get_page (t->pagedir, upage);
-        void *kpage = pagedir_get_page(t->pagedir, upage);
+        void *kpage;
+        if (((void *) upage) == pg_round_down ((void *) upage))
+        {
+            *kpage = pagedir_get_page(t->pagedir, upage);
+        }
         struct page *new_pg = NULL;
         if (first_iter || (((void*) upage) - old_upage) >= PGSIZE)
         {

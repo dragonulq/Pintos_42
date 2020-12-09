@@ -42,7 +42,7 @@ load_page (page *pg, void *upage)
 {
     bool success;
     void* new_frame = get_frame (PAL_USER | PAL_ZERO);
-    file_info *f_info = position_to_write_at (&pg->f_infos, upage);
+    file_info *f_info = position_to_write_at (&pg->f_infos, pg_round_down (upage));
     ASSERT (f_info != NULL);
     if (pg->page_type == FILE_)
     {
