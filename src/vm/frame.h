@@ -6,6 +6,7 @@
 #include "threads/synch.h"
 #include <hash.h>
 #include <stdbool.h>
+#include "threads/palloc.h"
 
 // A physical frame structure
 struct frame {

@@ -2,7 +2,7 @@
 #include "vm/frame.h"
 #include "vm/page.h"
 #include "threads/synch.h"
-//#include "threads/init.h"
+/*#include "threads/init.h"*/
 #include "threads/malloc.h"
 #include "threads/palloc.h"
 
