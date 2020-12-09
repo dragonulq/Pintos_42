@@ -26,9 +26,9 @@ bool frame_less (struct hash_elem *, struct hash_elem *);
 static bool add_page_to_frame (void *);
 static bool delete_page_from_frame (void *);
 static struct frame *find_page_frame (void *);
-static void evict ();
-static bool victim_is_accesed (struct frame *);
-static void update_next_victim ();
+static void evict (void);
+static bool victim_is_accessed (struct frame *);
+static void update_next_victim (void);
 
 // Initialises the frame table
 void init_frame (void){
@@ -50,6 +50,7 @@ static bool add_page_to_frame (void *page) {
     fr->page = page;
     lock_acquire (&frames_lock);
     hash_insert (&frames, &fr->hash_elem);
+    list_push_back (&eviction_list, &fr->list_elem); 
     lock_release (&frames_lock);
 
     return true;
@@ -202,17 +203,17 @@ static void update_next_victim () {
         next_victim = list_begin (&eviction_list);
     } else {
         next_victim = list_next (next_victim);
-    } 
+    }
 }
 
 static bool victim_is_accessed (struct frame *potential_victim){
     struct page *potential_page = potential_victim->page;
-    if (pagedir_is_accessed(potential_page->pagedir, potential_page->addr)){
+    if (potential_page != NULL && pagedir_is_accessed (potential_page->pagedir, potential_page->addr)){
 
         // this page has been recently
         // accessed, so we set the accessed
         // bit to 0 and return true 
-        pagedir_set_accessed(potential_page->pagedir, potential_page->addr, 
+        pagedir_set_accessed (potential_page->pagedir, potential_page->addr, 
                              false);
         return true;
     }
@@ -224,7 +225,7 @@ static void evict () {
     lock_acquire (&eviction_lock);
     lock_acquire (&frames_lock);
   
-    while (victim == NULL){
+    while (victim == NULL) {
 
         // a victim has not been found yet
         struct frame *victim_frame = get_next_victim();
@@ -243,6 +244,7 @@ static void evict () {
         // not been recently accessed
         // a victim has been found
     }
+    list_remove (&victim->list_elem);
     lock_release (&eviction_lock);
     lock_release (&frames_lock);
     
