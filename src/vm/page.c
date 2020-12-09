@@ -10,10 +10,11 @@
 #include <stdio.h>
 
 
-static bool load_file (page *pg, void *frame, file_info *f_info);
+static bool load_file (void *frame, file_info *f_info);
 static bool load_zero (void *frame);
 static bool load_swap (page *pg);
 static file_info* position_to_write_at (struct list *file_infos, void *upage);
+static bool load_files (struct page *pg, void *frame);
 
 struct page*
 allocate_page (void *vaddr, bool writable, enum page_type type)
@@ -58,10 +59,10 @@ load_page (page *pg, void *upage)
     }
     if (success)
     {
-        pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
+       /* pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
         pagedir_set_page (pg->pagedir, pg->addr, new_frame, pg->writable);
         pagedir_set_dirty (pg->pagedir, pg->addr, false);
-        pagedir_set_accessed (pg->pagedir, pg->addr, true);
+        pagedir_set_accessed (pg->pagedir, pg->addr, true);*/
     }
     else
     {
@@ -70,7 +71,7 @@ load_page (page *pg, void *upage)
     return success;    
 }
 
-bool
+static bool
 load_files (struct page *pg, void *frame)
 {
     bool result = true;
@@ -79,8 +80,9 @@ load_files (struct page *pg, void *frame)
     for (; e != end; e = list_next (e))
     {
 	file_info *f = list_entry (e, file_info, f_elem);	
-	bool loaded = load_file (pg, frame, f); 
-	result = result && loaded; 	
+	bool loaded = load_file (frame, f);
+	result = result && loaded;
+	pg->writable = pg->writable || f->writable;
     }
     return result;
 }	
@@ -95,7 +97,7 @@ new_stack_page (void *addr)
 }
 
 static bool
-load_file (page *pg, void *frame, file_info *f_info)
+load_file (void *frame, file_info *f_info)
 {
     file_seek (f_info->file, f_info->ofs);
     int bytes_read = file_read (f_info->file, frame + f_info->pos, f_info->read_bytes);
@@ -143,7 +145,7 @@ find_page_sup_table (void *pg)
 
 void 
 file_info_init (file_info *f, struct file *file, size_t ofs, 
-		size_t read_bytes, size_t zero_bytes, size_t pos, void *upage)
+		size_t read_bytes, size_t zero_bytes, size_t pos, void *upage, bool writable)
 {
     f->file = file;
     f->ofs = ofs;
@@ -151,6 +153,7 @@ file_info_init (file_info *f, struct file *file, size_t ofs,
     f->zero_bytes = zero_bytes;
     f->pos = pos;
     f->upage = upage;
+    f->writable = writable;
 }
 
 

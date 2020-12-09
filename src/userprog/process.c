@@ -712,7 +712,7 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
         void *kpage;
         if (((void *) upage) == pg_round_down ((void *) upage))
         {
-            *kpage = pagedir_get_page(t->pagedir, upage);
+            kpage = pagedir_get_page(t->pagedir, upage);
         }
         struct page *new_pg = NULL;
         if (first_iter || (((void*) upage) - old_upage) >= PGSIZE)
@@ -723,7 +723,7 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
             }
             if (kpage == NULL)
 	    {   	
-                new_pg = allocate_page(upage, writable, ZERO);
+                new_pg = allocate_page(upage, writable, FILE_);
 
                 if (new_pg == NULL)
 		{    
@@ -742,7 +742,7 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
 	                            (PGSIZE - page_read_bytes - pos) : zero_bytes;
 	struct list *f_infos = &new_pg->f_infos;
 	file_info *f_info = malloc (sizeof (file_info)); //check..
-        file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, pos, upage);
+        file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, pos, upage, writable);
         list_push_back (f_infos, &f_info->f_elem);
 
 	/* Advance. */
