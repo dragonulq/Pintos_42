@@ -43,15 +43,18 @@ load_page (page *pg, void *upage)
 {
     bool success;
     void* new_frame = get_frame (PAL_USER | PAL_ZERO);
+    
     //file_info *f_info = position_to_write_at (&pg->f_infos, pg_round_down (upage));
     //ASSERT (f_info != NULL);
+
+    map_page_to_frame (pg, new_frame);
     if (pg->page_type == FILE_)
     {
         success = load_files (pg, new_frame);
     }
     else if (pg->page_type == ZERO)
     {
-	success = load_zero (new_frame);
+	    success = load_zero (new_frame);
     }
     else 
     {
@@ -79,10 +82,10 @@ load_files (struct page *pg, void *frame)
     struct list_elem *end = list_end (&pg->f_infos);
     for (; e != end; e = list_next (e))
     {
-	file_info *f = list_entry (e, file_info, f_elem);	
-	bool loaded = load_file (frame, f);
-	result = result && loaded;
-	pg->writable = pg->writable || f->writable;
+    	file_info *f = list_entry (e, file_info, f_elem);	
+	    bool loaded = load_file (frame, f);
+	    result = result && loaded;
+	    pg->writable = pg->writable || f->writable;
     }
     return result;
 }	

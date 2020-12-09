@@ -710,6 +710,7 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
         struct thread *t = thread_current();
         //uint8_t *kpage = pagedir_get_page (t->pagedir, upage);
         void *kpage;
+        printf ("%d\n", ((void *) upage) == pg_round_down ((void *) upage));
         if (((void *) upage) == pg_round_down ((void *) upage))
         {
             kpage = pagedir_get_page(t->pagedir, upage);
@@ -717,22 +718,22 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
         struct page *new_pg = NULL;
         if (first_iter || (((void*) upage) - old_upage) >= PGSIZE)
         {
-            if(!first_iter)
+            if (!first_iter)
             {
                 old_upage += PGSIZE;
             }
             if (kpage == NULL)
-	    {   	
+	        {   	
                 new_pg = allocate_page(upage, writable, FILE_);
 
                 if (new_pg == NULL)
-		{    
+		        {    
                     return false;
                 }
             }
             else
             {
-		new_pg = find_page_sup_table(pg_round_down(upage));
+		        new_pg = find_page_sup_table(pg_round_down(upage));
             }
         }
 	ASSERT (new_pg != NULL);
