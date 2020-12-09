@@ -14,6 +14,7 @@
 #include "devices/input.h"
 #include "userprog/pagedir.h"
 #include "userprog/process.h"
+#include "vm/mmap.h"
 
 #define MAX_ARGC 3
 
@@ -388,6 +389,100 @@ get_file_from_descriptor (int fd)
     return NULL;
 }
 
+<<<<<<< HEAD
+=======
+// creates a memory mapped file
+mapid_t mmap (int fd, void *addr){
+
+    filesys_lock();
+    struct file *file_to_map = get_file_from_descriptor(fd);
+    struct file *file_ref = file_reopen(file_to_map);
+    filesys_unlock();
+
+    size_t size = file_length(file_ref);
+
+    // checking size, file_ref and address to 
+    // ensure creating a mapped file is valid
+
+    if(file_ref == NULL || size <= 0){
+        return -1;
+    }
+    if(fd == STDIN_FILENO || fd == STDOUT_FILENO){
+        return -1;
+    }
+    if(addr == NULL || addr == 0){
+        return -1;
+    }    
+    if(pg_ofs(addr) != 0){
+        return -1;
+    }
+    // file needs spliting into pages of PGSIZE
+    // we do this until we hit a page that already
+    // exists or fully allocate  
+
+    size_t offset = 0;
+    while(size >= 0){
+        // still more file to allocate
+        size_t size_to_allocate;
+        size_t size_beyond_page;
+
+        if(size >= PGSIZE){
+            // there is atleast a page
+            // worth of file left 
+            size_to_allocate = PGSIZE;
+            size_beyond_page = 0;
+        }else{
+            // only some of the file left
+            // allocate what is there
+            // zero the rest
+
+            size_to_allocate = size;
+            size_beyond_page = PGSIZE - size;
+        }
+        if(/*page already allocated*/){
+            //fail, can't allocate contiguously
+            return -1;
+        }
+
+        //allocate new page acordingly
+
+        // move onto the next thing
+        size -= size_to_allocate;
+        offset += PGSIZE;
+        //while or for?
+        //probably while, too many vars, could get messy
+    }
+    // get new mapid
+    // insert into mmfile hash
+    //return mapid
+}
+
+
+void munmap (mapid_t mapping){
+    struct mmfile *mapped_file = find_mmfile(mapping);
+    if(mapped_file == NULL){
+        //exit
+    } 
+
+    void *page_addr = mapped_file->addr;
+
+    // need to free each page of the file
+    while(addr < end_addr?){ 
+        /* code */
+        struct page *file_page; // = find page at addr
+        if(file_page == NULL){
+            continue;
+        }
+
+        if(/*page is in use*/){
+            
+        }
+
+        addr += PGSIZE;
+    }
+    
+}
+>>>>>>> mmap
 
 
 
