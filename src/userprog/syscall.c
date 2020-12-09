@@ -406,54 +406,55 @@ mapid_t mmap (int fd, void *addr){
     // checking size, file_ref and address to 
     // ensure creating a mapped file is valid
 
-    if(size <= 0){
-        return -1;
-    }
-    if(file_ref == NULL){
-        return -1;
-    }
-    if(addr == NULL){
-        return -1;
-    }
-    if(addr == 0){
-        return -1;
-    }
-    if(pg_ofs(addr) != 0){
+    if(file_ref == NULL || size <= 0){
         return -1;
     }
     if(fd == STDIN_FILENO || fd == STDOUT_FILENO){
         return -1;
     }
-
+    if(addr == NULL || addr == 0){
+        return -1;
+    }    
+    if(pg_ofs(addr) != 0){
+        return -1;
+    }
     // file needs spliting into pages of PGSIZE
     // we do this until we hit a page that already
     // exists or fully allocate  
 
-    while(){
+    size_t offset = 0;
+    while(size >= 0){
         // still more file to allocate
+        size_t size_to_allocate;
+        size_t size_beyond_page;
 
-        if(){
+        if(size >= PGSIZE){
             // there is atleast a page
             // worth of file left 
-
+            size_to_allocate = PGSIZE;
+            size_beyond_page = 0;
         }else{
+            // only some of the file left
+            // allocate what is there
+            // zero the rest
 
-
+            size_to_allocate = size;
+            size_beyond_page = PGSIZE - size;
         }
         if(/*page already allocated*/){
             //fail, can't allocate contiguously
+            return -1;
         }
 
         //allocate new page acordingly
 
         // move onto the next thing
+        size -= size_to_allocate;
+        offset += PGSIZE;
         //while or for?
         //probably while, too many vars, could get messy
     }
-
     
-  
-
 
 }
 
