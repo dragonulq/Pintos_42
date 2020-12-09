@@ -108,7 +108,7 @@ load_swap (page *pg)
 }
 
 page*
-find_page_sup_table (page *pg)
+find_page_sup_table (void *pg)
 {
     lock_acquire (&thread_current ()->lock_table);
     struct list *sup_table = &thread_current ()->sup_table;
@@ -128,13 +128,14 @@ find_page_sup_table (page *pg)
 
 void 
 file_info_init (file_info *f, struct file *file, size_t ofs, 
-		size_t read_bytes, size_t zero_bytes, size_t pos)
+		size_t read_bytes, size_t zero_bytes, size_t pos, void *upage)
 {
     f->file = file;
     f->ofs = ofs;
     f->read_bytes = read_bytes;
     f->zero_bytes = zero_bytes;
     f->pos = pos;
+    f->upage = upage;
 }
 
 

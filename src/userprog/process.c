@@ -696,7 +696,8 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
     ASSERT(ofs % PGSIZE == 0);
 
     file_seek(file, ofs);
-
+    bool first_iter = true;
+    void *old_upage = upage;
     while (read_bytes > 0 || zero_bytes > 0) {
         /* Calculate how to fill this page.
            We will read PAGE_READ_BYTES bytes from FILE
@@ -707,36 +708,43 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
         struct thread *t = thread_current();
         //uint8_t *kpage = pagedir_get_page (t->pagedir, upage);
         void *kpage = pagedir_get_page(t->pagedir, upage);
-	struct page *new_pg = NULL;
-        if (kpage == NULL)
+        struct page *new_pg = NULL;
+        if (first_iter || (((void*) upage) - old_upage) >= PGSIZE)
         {
-           // kpage = allocate_page(upage, false, ZERO);
-	    new_pg = allocate_page (upage, writable, ZERO);
-
-            /* Get a new page of memory. */
-            //kpage = get_frame (PAL_USER);
-            if (/*kpage*/ new_pg == NULL) {
-                return false;
-            }
-
-            /* Add the page to the process's address space.
-            if (!install_page (upage, kpage, writable))
+            if(!first_iter)
             {
-              free_frame (kpage);
-              return false;
-            }*/
+                old_upage += PGSIZE;
+            }
+            if (kpage == NULL) {
+                // kpage = allocate_page(upage, false, ZERO);
+                new_pg = allocate_page(upage, writable, ZERO);
+
+                /* Get a new page of memory. */
+                //kpage = get_frame (PAL_USER);
+                if (/*kpage*/ new_pg == NULL) {
+                    return false;
+                }
+
+                /* Add the page to the process's address space.
+                if (!install_page (upage, kpage, writable))
+                {
+                  free_frame (kpage);
+                  return false;
+                }*/
+            }
+            else
+                {
+                    new_pg = find_page_sup_table(pg_round_down(upage));
+                }
         }
-	else
-	{
-	    new_pg = find_page_sup_table (upage);
-	}
 	ASSERT (new_pg != NULL);
 	size_t pos = get_position (&new_pg->f_infos);
 	size_t page_read_bytes = (pos + read_bytes) < PGSIZE ? (pos + read_bytes) : (PGSIZE - pos);
-	size_t page_zero_bytes = (PGSIZE - page_read_bytes - pos) > 0 ? (PGSIZE - page_read_bytes - pos) : 0;
+	size_t page_zero_bytes = (PGSIZE - page_read_bytes - pos) <= zero_bytes ?
+	                            (PGSIZE - page_read_bytes - pos) : zero_bytes;
 	struct list *f_infos = &new_pg->f_infos;
 	file_info *f_info = malloc (sizeof (file_info)); //check..
-        file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, pos);
+        file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, pos, upage);
         list_push_back (f_infos, &f_info->f_elem);
 
             /* Load data into the page. */
@@ -750,7 +758,8 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
             /* Advance. */
             read_bytes -= page_read_bytes;
             zero_bytes -= page_zero_bytes;
-            upage += PGSIZE;
+            upage += page_read_bytes + page_zero_bytes;
+            first_iter = false;
         }
     return true;
 }
