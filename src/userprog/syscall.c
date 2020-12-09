@@ -14,6 +14,7 @@
 #include "devices/input.h"
 #include "userprog/pagedir.h"
 #include "userprog/process.h"
+#include "vm/mmap.h"
 
 #define MAX_ARGC 3
 
@@ -454,12 +455,36 @@ mapid_t mmap (int fd, void *addr){
         //while or for?
         //probably while, too many vars, could get messy
     }
-    
-
+    // get new mapid
+    // insert into mmfile hash
+    //return mapid
 }
 
 
-void munmap (mapid_t mapping){}
+void munmap (mapid_t mapping){
+    struct mmfile *mapped_file = find_mmfile(mapping);
+    if(mapped_file == NULL){
+        //exit
+    } 
+
+    void *page_addr = mapped_file->addr;
+
+    // need to free each page of the file
+    while(addr < end_addr?){ 
+        /* code */
+        struct page *file_page; // = find page at addr
+        if(file_page == NULL){
+            continue;
+        }
+
+        if(/*page is in use*/){
+            
+        }
+
+        addr += PGSIZE;
+    }
+    
+}
 
 
 

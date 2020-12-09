@@ -10,6 +10,6 @@ struct mmfile {
 };
 
 void init_mmfile (void);
-struct mmfile *find_mfile (mapid_t);
+struct mmfile *find_mmfile (mapid_t);
 void insert_mmfile (mapid_t, int, void *);
 bool delete_mmfile (mapid_t);
