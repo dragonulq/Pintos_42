@@ -14,6 +14,7 @@
 #include "devices/input.h"
 #include "userprog/pagedir.h"
 #include "userprog/process.h"
+#include "vm/page.h"
 #include "vm/mmap.h"
 
 #define MAX_ARGC 3
@@ -419,6 +420,8 @@ mapid_t mmap (int fd, void *addr){
     // exists or fully allocate  
 
     size_t offset = 0;
+    void *curr_addr = addr;
+    
     while(size >= 0){
         // still more file to allocate
         size_t size_to_allocate;
@@ -437,24 +440,31 @@ mapid_t mmap (int fd, void *addr){
             size_to_allocate = size;
             size_beyond_page = PGSIZE - size;
         }
-        if(/*page already allocated*/){
-            //fail, can't allocate contiguously
+        if(find_page_sup_table(curr_addr) != NULL){
+            // allocation has failed as
+            // we can't allocate contiguously
             return -1;
         }
+        // allocate new page acordingly
 
-        //allocate new page acordingly
-
-        // move onto the next thing
-        size -= size_to_allocate;
+        // move on
+        curr_addr += PGSIZE;
         offset += PGSIZE;
-        //while or for?
-        //probably while, too many vars, could get messy
+        size -= size_to_allocate;
     }
+    
+    mapid_t mapid = get_new_mapid();
     // get new mapid
+    insert_mmfile (mapid, fd, addr);
     // insert into mmfile hash
-    //return mapid
+    return mapid;
+ 
 }
 
+static mapid_t next_mapid = 0;
+static mapid_t get_new_mapid(void){
+  return next_mapid++;
+}
 
 void munmap (mapid_t mapping){
     struct mmfile *mapped_file = find_mmfile(mapping);
