@@ -76,6 +76,3 @@ bool delete_mmfile (mapid_t mapid){
     return true; 
 
 }
-
-//mapid_t mmap (int fd, void *addr);
-//void munmap (mapid_t mapping);

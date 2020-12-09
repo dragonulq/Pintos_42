@@ -391,7 +391,75 @@ get_file_from_descriptor (int fd)
             return descriptor->file;
     }
     return NULL;
-}      
+}
+
+// creates a memory mapped file
+mapid_t mmap (int fd, void *addr){
+
+    filesys_lock();
+    struct file *file_to_map = get_file_from_descriptor(fd);
+    struct file *file_ref = file_reopen(file_to_map);
+    filesys_unlock();
+
+    size_t size = file_length(file_ref);
+
+    // checking size, file_ref and address to 
+    // ensure creating a mapped file is valid
+
+    if(size <= 0){
+        return -1;
+    }
+    if(file_ref == NULL){
+        return -1;
+    }
+    if(addr == NULL){
+        return -1;
+    }
+    if(addr == 0){
+        return -1;
+    }
+    if(pg_ofs(addr) != 0){
+        return -1;
+    }
+    if(fd == STDIN_FILENO || fd == STDOUT_FILENO){
+        return -1;
+    }
+
+    // file needs spliting into pages of PGSIZE
+    // we do this until we hit a page that already
+    // exists or fully allocate  
+
+    while(){
+        // still more file to allocate
+
+        if(){
+            // there is atleast a page
+            // worth of file left 
+
+        }else{
+
+
+        }
+        if(/*page already allocated*/){
+            //fail, can't allocate contiguously
+        }
+
+        //allocate new page acordingly
+
+        // move onto the next thing
+        //while or for?
+        //probably while, too many vars, could get messy
+    }
+
+    
+  
+
+
+}
+
+
+void munmap (mapid_t mapping){}
+
 
 
 
