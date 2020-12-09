@@ -1,5 +1,7 @@
 #include "vm/mmap.h"
 
+#include "threads/synch.h"
+
 static struct hash mmfile_hash;
 static struct lock mmfile_lock;
 
@@ -24,6 +26,26 @@ void init_mmfile(void) {
    hash_init(&mmfile_hash, mmfile_hash_func, mmfile_hash_less, NULL);
    lock_init (&mmfile_lock);
 }
+
+
+struct mmfile *find_mfile(mapid_t mapid){
+
+    struct mmfile mapped_file;
+    struct hash_elem *element;
+    mapped_file.mapid = mapid;
+    
+    element = hash_find(&mmfile_hash, &mapped_file.hash_elem);
+    if (element != NULL){
+        return hash_entry (element, struct mmfile, hash_elem);
+    }
+    return NULL;
+}
+
+void insert_mmfile (mapid_t, int, void *, void *);
+
+bool delete_mmfile (mapid_t);
+
+
 
 
 
