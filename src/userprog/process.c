@@ -690,7 +690,8 @@ validate_segment (const struct Elf32_Phdr *phdr, struct file *file)
    or disk read error occurs. */
 static bool
 load_segment (struct file *file, off_t ofs, uint8_t *upage,
-              uint32_t read_bytes, uint32_t zero_bytes, bool writable) {
+              uint32_t read_bytes, uint32_t zero_bytes, bool writable)
+{    
     ASSERT((read_bytes + zero_bytes) % PGSIZE == 0);
     ASSERT(pg_ofs(upage) == 0);
     ASSERT(ofs % PGSIZE == 0);
@@ -698,7 +699,8 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
     file_seek(file, ofs);
     bool first_iter = true;
     void *old_upage = upage;
-    while (read_bytes > 0 || zero_bytes > 0) {
+    while (read_bytes > 0 || zero_bytes > 0)
+    {	
         /* Calculate how to fill this page.
            We will read PAGE_READ_BYTES bytes from FILE
            and zero the final PAGE_ZERO_BYTES bytes. */
@@ -719,27 +721,19 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
             {
                 old_upage += PGSIZE;
             }
-            if (kpage == NULL) {
-                // kpage = allocate_page(upage, false, ZERO);
+            if (kpage == NULL)
+	    {   	
                 new_pg = allocate_page(upage, writable, ZERO);
 
-                /* Get a new page of memory. */
-                //kpage = get_frame (PAL_USER);
-                if (/*kpage*/ new_pg == NULL) {
+                if (new_pg == NULL)
+		{    
                     return false;
                 }
-
-                /* Add the page to the process's address space.
-                if (!install_page (upage, kpage, writable))
-                {
-                  free_frame (kpage);
-                  return false;
-                }*/
             }
             else
-                {
-                    new_pg = find_page_sup_table(pg_round_down(upage));
-                }
+            {
+		new_pg = find_page_sup_table(pg_round_down(upage));
+            }
         }
 	ASSERT (new_pg != NULL);
 	size_t pos = get_position (&new_pg->f_infos);
@@ -751,20 +745,12 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
         file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, pos, upage);
         list_push_back (f_infos, &f_info->f_elem);
 
-            /* Load data into the page. */
-            /*if (file_read (file, kpage, page_read_bytes) != (int) page_read_bytes)
-              {
-                free_frame (kpage);
-                return false;
-              }
-            memset (kpage + page_read_bytes, 0, page_zero_bytes);*/
-
-            /* Advance. */
-            read_bytes -= page_read_bytes;
-            zero_bytes -= page_zero_bytes;
-            upage += page_read_bytes + page_zero_bytes;
-            first_iter = false;
-        }
+	/* Advance. */
+	read_bytes -= page_read_bytes;
+	zero_bytes -= page_zero_bytes;
+	upage += page_read_bytes + page_zero_bytes;
+	first_iter = false;
+    }    
     return true;
 }
 

@@ -42,11 +42,11 @@ load_page (page *pg, void *upage)
 {
     bool success;
     void* new_frame = get_frame (PAL_USER | PAL_ZERO);
-    file_info *f_info = position_to_write_at (&pg->f_infos, pg_round_down (upage));
-    ASSERT (f_info != NULL);
+    //file_info *f_info = position_to_write_at (&pg->f_infos, pg_round_down (upage));
+    //ASSERT (f_info != NULL);
     if (pg->page_type == FILE_)
     {
-        success = load_file (pg, new_frame, f_info);
+        success = load_files (pg, new_frame);
     }
     else if (pg->page_type == ZERO)
     {
@@ -58,7 +58,7 @@ load_page (page *pg, void *upage)
     }
     if (success)
     {
-	    pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
+        pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
         pagedir_set_page (pg->pagedir, pg->addr, new_frame, pg->writable);
         pagedir_set_dirty (pg->pagedir, pg->addr, false);
         pagedir_set_accessed (pg->pagedir, pg->addr, true);
@@ -69,6 +69,21 @@ load_page (page *pg, void *upage)
     }	    
     return success;    
 }
+
+bool
+load_files (struct page *pg, void *frame)
+{
+    bool result = true;
+    struct list_elem *e = list_begin (&pg->f_infos);
+    struct list_elem *end = list_end (&pg->f_infos);
+    for (; e != end; e = list_next (e))
+    {
+	file_info *f = list_entry (e, file_info, f_elem);	
+	bool loaded = load_file (pg, frame, f); 
+	result = result && loaded; 	
+    }
+    return result;
+}	
 
 bool
 new_stack_page (void *addr)
