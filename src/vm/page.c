@@ -31,23 +31,22 @@ allocate_page (void *vaddr, bool writable, enum page_type type)
       p->dirty = false;
       p->accessed = false;
       list_init (&p->f_infos);
-      list_push_back (&t->sup_table, &p->elem);//might need to synch this in the future
+      list_push_back (&t->sup_table, &p->elem); //might need to synch this in the future
     }
     return p;
 }
-
-
 
 bool
 load_page (page *pg, void *upage)
 {
     bool success;
-    void* new_frame = get_frame (PAL_USER | PAL_ZERO);
-    
+    void *new_frame = get_frame (PAL_USER | PAL_ZERO);
+
+    //maybe allocate the frame here?
     //file_info *f_info = position_to_write_at (&pg->f_infos, pg_round_down (upage));
     //ASSERT (f_info != NULL);
 
-    map_page_to_frame (pg, new_frame);
+    list_add_page (pg, new_frame);
     if (pg->page_type == FILE_)
     {
         success = load_files (pg, new_frame);

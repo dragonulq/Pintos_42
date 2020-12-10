@@ -389,7 +389,7 @@ get_file_from_descriptor (int fd)
     }
     return NULL;
 }
-
+/*
 // creates a memory mapped file
 mapid_t mmap (int fd, void *addr){
 
@@ -476,21 +476,21 @@ void munmap (mapid_t mapping){
 
     // need to free each page of the file
     while(addr < end_addr?){ 
-        /* code */
+        // code 
         struct page *file_page; // = find page at addr
         if(file_page == NULL){
             continue;
         }
 
-        if(/*page is in use*/){
-            
+        if(//page is in use//){
+TODO: Uncomment here uniformly, fix errors
         }
 
         addr += PGSIZE;
     }
     
 }
-
+*/
 
 
 
