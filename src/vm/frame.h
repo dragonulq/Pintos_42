@@ -6,6 +6,7 @@
 #include "threads/synch.h"
 #include <hash.h>
 #include <stdbool.h>
+#include "threads/palloc.h"
 
 // A physical frame structure
 struct frame {
@@ -27,7 +28,7 @@ void unlock_frame (struct frame *);
 struct frame *get_next_victim (void);
 void pin_frame (void *addr);
 void unpin_frame (void *addr);
-bool map_page_to_frame (struct page *, void *);
+bool list_add_page (struct page *, void *);
 
 //struct frame *find_free_frame (size_t i, struct page *page);
 

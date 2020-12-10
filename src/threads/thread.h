@@ -120,7 +120,8 @@ struct thread
     process *process;
     struct list file_descriptors;
 // #endif
-
+    struct list sup_table;
+    struct lock lock_table;
     /* Owned by thread.c. */
     unsigned magic;                     /* Detects stack overflow. */
 };

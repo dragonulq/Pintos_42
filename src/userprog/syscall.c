@@ -14,10 +14,14 @@
 #include "devices/input.h"
 #include "userprog/pagedir.h"
 #include "userprog/process.h"
+#include "vm/page.h"
+#include "vm/mmap.h"
 
 #define MAX_ARGC 3
 
 static struct lock file_lock;
+static mapid_t next_mapid = 0;
+static struct lock *mapid_lock;
 
 typedef struct system_call {
     char *name;
@@ -38,12 +42,8 @@ static void write (int *arg_ptr , struct intr_frame *f);
 static void seek (int *arg_ptr , struct intr_frame *f);
 static void tell (int *arg_ptr , struct intr_frame *f);
 static void close (int *arg_ptr , struct intr_frame *f);
+static mapid_t get_new_mapid(void);
 
-void check_ptr (const void* vaddr);
-void check_str (const void *str);
-void check_buffer (const void* buffer, unsigned size);
-void check_page_ptr(const void *vaddr);
-int get_page_ptr(const void *vaddr);
 
 static const system_call system_calls[] = {
         {"halt" , halt , 0},
@@ -70,6 +70,7 @@ void
 syscall_init (void)
 {
     lock_init (&file_lock);
+    //lock_init(&mapid_lock);
     intr_register_int (0x30, 3, INTR_ON, syscall_handler, "syscall");
 }
 
@@ -326,11 +327,11 @@ check_ptr (const void *vaddr)
     {
         exit (&error, NULL);
     }
-    void *ptr = pagedir_get_page(thread_current()->pagedir, vaddr);
+    /*void *ptr = pagedir_get_page(thread_current()->pagedir, vaddr);
     if (!ptr)
     {
         exit (&error, NULL);
-    }
+    }*/
 
 
 }
@@ -391,7 +392,120 @@ get_file_from_descriptor (int fd)
             return descriptor->file;
     }
     return NULL;
-}      
+}
+
+/*
+// creates a memory mapped file
+mapid_t 
+mmap (int fd, void *addr)
+{
+
+    filesys_lock();
+    struct file *file_to_map = get_file_from_descriptor(fd);
+    struct file *file_ref = file_reopen(file_to_map);
+    filesys_unlock();
+
+    size_t size = file_length(file_ref);
+
+    // checking size, file_ref and address to 
+    // ensure creating a mapped file is valid
+
+    if(file_ref == NULL || size <= 0){
+        return -1;
+    }
+    if(fd == STDIN_FILENO || fd == STDOUT_FILENO){
+        return -1;
+    }
+    if(addr == NULL || addr == 0){
+        return -1;
+    }    
+    if(pg_ofs(addr) != 0){
+        return -1;
+    }
+    // file needs spliting into pages of PGSIZE
+    // we do this until we hit a page that already
+    // exists or fully allocate  
+
+    void *curr_addr = addr;
+    
+    while (size) {
+        // still more file to allocate
+        size_t size_to_allocate;
+        size_t size_beyond_page;
+
+        if(size >= PGSIZE){
+            // there is atleast a page
+            // worth of file left 
+            size_to_allocate = PGSIZE;
+            size_beyond_page = 0;
+        }else{
+            // only some of the file left
+            // allocate what is there
+            // zero the rest
+
+            size_to_allocate = size;
+            size_beyond_page = PGSIZE - size;
+        }
+        if(find_page_sup_table(curr_addr) != NULL){
+            // allocation has failed as
+            // we can't allocate contiguously
+            return -1;
+        }
+        // allocate new page acordingly
+        allocate_page(curr_addr, true, FILE_);
+
+        // move on
+        curr_addr += PGSIZE;
+        size -= size_to_allocate;
+    }
+    
+    mapid_t mapid = get_new_mapid();
+    // get new mapid
+    insert_mmfile (mapid, fd, addr, curr_addr);
+    // insert into mmfile hash
+    return mapid;
+
+}
+
+static mapid_t
+get_new_mapid(void)
+{
+  lock_acquire(mapid_lock);
+  mapid_t new_id = next_mapid++;
+  lock_release(mapid_lock);
+  return new_id;
+}
+
+
+void munmap (mapid_t mapping){
+    struct mmfile *mapped_file = find_mmfile(mapping);
+    struct file *file = get_file_from_descriptor(mapped_file->fd);
+    int error = -1;
+    if(mapped_file == NULL){
+        exit (&error, NULL);        
+    } 
+
+    void *page_addr = mapped_file->start_addr;
+
+    // need to free each page of the file
+    while(page_addr < mapped_file->end_addr){ 
+        struct page *file_page = find_page_sup_table(page_addr);
+        if(file_page == NULL){
+            continue;
+        }
+        if(pagedir_is_dirty(file_page->pagedir, page_addr)){
+            // write a PGSIZE amount of data
+            // from the page into the file at 
+            // the page's offset
+            file_write_at(file, file_page, PGSIZE, page_addr);
+        }
+        deallocate_page(file_page);
+
+        page_addr += PGSIZE;
+    }
+    delete_mmfile(mapping);    
+}
+*/
 
 
 

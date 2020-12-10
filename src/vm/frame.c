@@ -2,7 +2,7 @@
 #include "vm/frame.h"
 #include "vm/page.h"
 #include "threads/synch.h"
-//#include "threads/init.h"
+/*#include "threads/init.h"*/
 #include "threads/malloc.h"
 #include "threads/palloc.h"
 
@@ -21,8 +21,8 @@ static struct hash frames;
 static struct list eviction_list;
 static struct list_elem *next_victim;
 
-int frame_hash (struct hash_elem *);
-bool frame_less (struct hash_elem *, struct hash_elem *);
+int frame_hash (const struct hash_elem *, void *);
+bool frame_less (const struct hash_elem *, const struct hash_elem *, void *);
 static bool add_page_to_frame (void *);
 static bool delete_page_from_frame (void *);
 static struct frame *find_page_frame (void *);
@@ -32,12 +32,10 @@ static void update_next_victim (void);
 
 // Initialises the frame table
 void init_frame (void) {
-
     lock_init (&frames_lock);
     lock_init (&eviction_lock);
     hash_init (&frames, frame_hash, frame_less, NULL);
     list_init (&eviction_list);
-
 }
 
 // Attributes frame to the given page
@@ -62,14 +60,21 @@ static bool delete_page_from_frame (void *addr) {
 
     if (fr == NULL)
         return false;
-
+    lock_acquire (&frames_lock);
+    if (next_victim != NULL) {
+        if (fr == list_entry (next_victim, struct frame, list_elem)) {
+            update_next_victim ();
+        }
+    }
     hash_delete (&frames, &fr->hash_elem);
+    list_remove (&fr->list_elem);
     free (fr);
-
+    lock_acquire (&frames_lock);
     return true;
 }
 
-bool map_page_to_frame (struct page *page, void *frame_addr) {
+// Adds a page to the frame's list
+bool list_add_page (struct page *page, void *frame_addr) {
     struct frame *fr = find_page_frame (frame_addr);
 
     if (fr == NULL) {
@@ -100,46 +105,29 @@ void *get_frame (enum palloc_flags flag) {
 
     if (addr != NULL) {
         add_page_to_frame (addr);
-        //find_page_frame (page);
+        //find_page_frame (addr);
         struct frame *fr;
         fr = (struct frame *) malloc (sizeof (struct frame));
 
         if (fr == NULL) {
             return false;
         }
-
-        fr->pinned = false;
+        
+        // Pinning the frame until the caller loads data to it
+        fr->pinned = true;
         fr->phys_addr = addr;
+        list_init (&fr->pages);
+        lock_init (&fr->map_lock);
+        lock_acquire (&frames_lock);
+        list_push_back (&eviction_list, &fr->list_elem);
+        hash_insert (&frames, &fr->hash_elem);
+        lock_release (&frames_lock);
     } else {
         evict ();
     }
-    // swap?
 
     return addr;
 }
-
-// struct frame *find_free_frame(size_t i, struct page *page) {
-
-//     // tries to find a free frame
-//     lock_acquire (&frames_lock);
-//     for (i = 0; i < frame_cnt; i++) {
-//         struct frame *f = &frame_array[i];
-//         if (!lock_try_acquire (&f->lock)){
-//             // if this frame has been locked,
-//             // try the next frame
-//             continue;
-//             }
-//         if (f->page == NULL) {
-//             // if the frame is free, allocate it
-//             f->page = page;
-//             lock_release (&frames_lock);
-//             return f;
-//         }
-//         lock_release (&f->lock);
-//     }
-//     lock_release (&frames_lock);
-//     return NULL;
-// }
 
 // Frees a given frame and also deletes the page in it
 void free_frame (struct frame *frame){
@@ -150,7 +138,6 @@ void free_frame (struct frame *frame){
 
     lock_release (&frame->lock);
 }
-
 
 // If the given page has a frame we lock it into memory.
 // Upon return, we ensure to unlock the frame if it
@@ -178,13 +165,14 @@ void unlock_frame (struct frame *frame){
 }
 
 // Auxiliary functions for hash_init
-int frame_hash (struct hash_elem *fr) {
+int frame_hash (const struct hash_elem *fr, void *aux UNUSED) {
     struct frame *fr_cpy = hash_entry (fr, struct frame, hash_elem);
     
     return hash_int ((int)fr_cpy->phys_addr);
 }
 
-bool frame_less (struct hash_elem *fr1, struct hash_elem *fr2) 
+bool frame_less (const struct hash_elem *fr1, const struct hash_elem *fr2,
+                 void *aux UNUSED) 
 {
     struct frame *fr1_cpy = hash_entry (fr1, struct frame, hash_elem);
     struct frame *fr2_cpy = hash_entry (fr2, struct frame, hash_elem);
@@ -229,17 +217,21 @@ static void update_next_victim () {
 }
 
 static bool victim_is_accessed (struct frame *potential_victim){
-    //TODO: fix this function
-    struct page *potential_page = NULL; // = potential_victim->page;
-    if (potential_page != NULL && pagedir_is_accessed (potential_page->pagedir, 
-                                                       potential_page->addr)) {
-
-        // this page has been recently
-        // accessed, so we set the accessed
-        // bit to 0 and return true 
-        pagedir_set_accessed (potential_page->pagedir, potential_page->addr, 
-                             false);
-        return true;
+    struct list_elem *e = list_begin (&potential_victim->pages);
+   
+    for (; e != list_end (&potential_victim->pages); e = list_next (e))
+    {
+        struct page *potential_page = list_entry (e, struct page, frame_elem);
+        if (pagedir_is_accessed (potential_page->pagedir,
+                                 potential_page->addr))
+        {
+            // this page has been recently
+            // accessed, so we set the accessed
+            // bit to 0 and return true 
+            pagedir_set_accessed (potential_page->pagedir, 
+                                  potential_page->addr, false);
+            return true;
+        }
     }
     return false;
 }
@@ -255,8 +247,7 @@ static void evict () {
         struct frame *victim_frame = get_next_victim ();
         ASSERT (victim_frame != NULL);
         
-        if (victim_frame->pinned || !victim_is_accessed (victim_frame)) {
-
+        if (victim_frame->pinned || victim_is_accessed (victim_frame)) {
                 // if the victim frame has been 
                 // recently accessed, update next
                 // victim and continue
@@ -268,10 +259,10 @@ static void evict () {
         // not been recently accessed
         // a victim has been found
     }
-    list_remove (&victim->list_elem);
+    //list_remove (&victim->list_elem);
     lock_release (&eviction_lock);
     lock_release (&frames_lock);
 
-    free_frame (victim);
     // free this victim frame.
+    free_frame (victim);
 }
