@@ -710,7 +710,7 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
         struct thread *t = thread_current();
         //uint8_t *kpage = pagedir_get_page (t->pagedir, upage);
         void *kpage;
-        printf ("%d\n", ((void *) upage) == pg_round_down ((void *) upage));
+        //printf ("%d\n", ((void *) upage) == pg_round_down ((void *) upage));
         if (((void *) upage) == pg_round_down ((void *) upage))
         {
             kpage = pagedir_get_page(t->pagedir, upage);

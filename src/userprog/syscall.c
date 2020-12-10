@@ -70,7 +70,7 @@ void
 syscall_init (void)
 {
     lock_init (&file_lock);
-    lock_init(&mapid_lock);
+    //lock_init(&mapid_lock);
     intr_register_int (0x30, 3, INTR_ON, syscall_handler, "syscall");
 }
 
@@ -394,6 +394,7 @@ get_file_from_descriptor (int fd)
     return NULL;
 }
 
+/*
 // creates a memory mapped file
 mapid_t 
 mmap (int fd, void *addr)
@@ -427,7 +428,7 @@ mmap (int fd, void *addr)
 
     void *curr_addr = addr;
     
-    while(size >= 0){
+    while (size) {
         // still more file to allocate
         size_t size_to_allocate;
         size_t size_beyond_page;
@@ -504,7 +505,7 @@ void munmap (mapid_t mapping){
     }
     delete_mmfile(mapping);    
 }
-
+*/
 
 
 

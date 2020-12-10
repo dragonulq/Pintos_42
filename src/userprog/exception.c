@@ -168,6 +168,7 @@ page_fault (struct intr_frame *f)
   check_ptr (fault_addr);
   if (fault_addr == NULL)
   {
+      printf("first_exception");
       exception_exit (-1);
   }
   //check the stack access
@@ -177,7 +178,8 @@ page_fault (struct intr_frame *f)
   //struct frame *new_frame = (struct frame*) get_frame (PAL_USER | PAL_ZERO);
   if (write && fault_page != NULL && !fault_page->writable)
   {
-      exception_exit (-1);
+      printf("second_exception");
+      exception_exit (-2);
   }
   if (fault_page != NULL )
   {
@@ -185,7 +187,8 @@ page_fault (struct intr_frame *f)
       {
           return;
       }
-      exception_exit (-1);
+      printf("third_exception");
+      exception_exit (-3);
   }
   if (check_stack_access (f->esp, fault_addr))
   {
@@ -193,7 +196,8 @@ page_fault (struct intr_frame *f)
       {
           return;
       }
-      exception_exit (-1);
+      printf("fourth_exception");
+      exception_exit (-4);
   }
 
   // Not sure if we still have to deal with user access.

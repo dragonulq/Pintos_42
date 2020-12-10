@@ -58,7 +58,7 @@ load_page (page *pg, void *upage)
     if (success)
     {
         pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
-        pagedir_set_page (pg->pagedir, pg->addr, new_frame, pg->writable);
+            pagedir_set_page (pg->pagedir, pg->addr, new_frame, pg->writable);
         pagedir_set_dirty (pg->pagedir, pg->addr, false);
         pagedir_set_accessed (pg->pagedir, pg->addr, true);
         pg->frame = new_frame;
@@ -91,7 +91,7 @@ new_stack_page (void *addr)
 {
     struct page *new_page = allocate_page (addr, true, ZERO);
     if (new_page == NULL)
-	return false;    
+    	return false;    
     return load_page (new_page, addr);
 }
 

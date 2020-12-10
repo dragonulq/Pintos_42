@@ -7,8 +7,7 @@ static struct lock mmfile_lock;
 
 static unsigned mmfile_hash_func(const struct hash_elem *e, void *aux){
     
-    struct mmfile *mmfile = hash_entry (e, struct mmfile, hash_elem);
-    
+    struct mmfile *mmfile = hash_entry (e, struct mmfile, hash_elem);    
     return hash_int ((unsigned)mmfile->mapid);
 }
 
