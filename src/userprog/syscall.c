@@ -477,11 +477,12 @@ get_new_mapid(void)
   return new_id;
 }
 
-/*
+
 void munmap (mapid_t mapping){
     struct mmfile *mapped_file = find_mmfile(mapping);
+    int error = -1;
     if(mapped_file == NULL){
-        //exit
+        exit (&error, NULL);        
     } 
 
     void *page_addr = mapped_file->addr;
@@ -502,7 +503,7 @@ TODO: Uncomment here uniformly, fix errors
     }
     
 }
-*/
+
 
 
 
