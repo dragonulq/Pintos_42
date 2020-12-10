@@ -42,10 +42,6 @@ load_page (page *pg, void *upage)
     bool success;
     void *new_frame = get_frame (PAL_USER | PAL_ZERO);
 
-    //maybe allocate the frame here?
-    //file_info *f_info = position_to_write_at (&pg->f_infos, pg_round_down (upage));
-    //ASSERT (f_info != NULL);
-
     list_add_page (pg, new_frame);
     if (pg->page_type == FILE_)
     {
@@ -61,10 +57,11 @@ load_page (page *pg, void *upage)
     }
     if (success)
     {
-       /* pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
+        pagedir_get_page (pg->pagedir, pg->addr) == NULL &&
         pagedir_set_page (pg->pagedir, pg->addr, new_frame, pg->writable);
         pagedir_set_dirty (pg->pagedir, pg->addr, false);
-        pagedir_set_accessed (pg->pagedir, pg->addr, true);*/
+        pagedir_set_accessed (pg->pagedir, pg->addr, true);
+        pg->frame = new_frame;
     }
     else
     {

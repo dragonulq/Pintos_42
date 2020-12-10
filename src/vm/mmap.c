@@ -41,7 +41,7 @@ struct mmfile *find_mmfile(mapid_t mapid){
     return NULL;
 }
 
-void insert_mmfile (mapid_t mapid, int fd, void *addr){
+void insert_mmfile (mapid_t mapid, int fd, void *start_addr, void* end_addr){
      
      struct mmfile *mapped_file = (struct mmfile *) malloc (sizeof (struct mmfile));
      if(mapped_file ==  NULL){
@@ -49,7 +49,8 @@ void insert_mmfile (mapid_t mapid, int fd, void *addr){
      }
      mapped_file->mapid = mapid;
      mapped_file->fd = fd;
-     mapped_file->addr = addr;
+     mapped_file->start_addr = start_addr;
+     mapped_file->end_addr = end_addr;
 
      lock_acquire(&mmfile_lock);
 

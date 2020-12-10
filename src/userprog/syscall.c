@@ -425,7 +425,6 @@ mmap (int fd, void *addr)
     // we do this until we hit a page that already
     // exists or fully allocate  
 
-    size_t offset = 0;
     void *curr_addr = addr;
     
     while(size >= 0){
@@ -456,13 +455,12 @@ mmap (int fd, void *addr)
 
         // move on
         curr_addr += PGSIZE;
-        offset += PGSIZE;
         size -= size_to_allocate;
     }
     
     mapid_t mapid = get_new_mapid();
     // get new mapid
-    insert_mmfile (mapid, fd, addr);
+    insert_mmfile (mapid, fd, addr, curr_addr);
     // insert into mmfile hash
     return mapid;
 
@@ -480,28 +478,31 @@ get_new_mapid(void)
 
 void munmap (mapid_t mapping){
     struct mmfile *mapped_file = find_mmfile(mapping);
+    struct file *file = get_file_from_descriptor(mapped_file->fd);
     int error = -1;
     if(mapped_file == NULL){
         exit (&error, NULL);        
     } 
 
-    void *page_addr = mapped_file->addr;
+    void *page_addr = mapped_file->start_addr;
 
     // need to free each page of the file
-    while(addr < end_addr?){ 
-        // code 
-        struct page *file_page; // = find page at addr
+    while(page_addr < mapped_file->end_addr){ 
+        struct page *file_page = find_page_sup_table(page_addr);
         if(file_page == NULL){
             continue;
         }
-
-        if(//page is in use//){
-TODO: Uncomment here uniformly, fix errors
+        if(pagedir_is_dirty(file_page->pagedir, page_addr)){
+            // write a PGSIZE amount of data
+            // from the page into the file at 
+            // the page's offset
+            file_write_at(file, file_page, PGSIZE, page_addr);
         }
+        deallocate_page(file_page);
 
-        addr += PGSIZE;
+        page_addr += PGSIZE;
     }
-    
+    delete_mmfile(mapping);    
 }
 
 
