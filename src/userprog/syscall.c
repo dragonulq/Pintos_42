@@ -394,7 +394,7 @@ get_file_from_descriptor (int fd)
     return NULL;
 }
 
-/*
+
 // creates a memory mapped file
 mapid_t 
 mmap (int fd, void *addr)
@@ -505,7 +505,7 @@ void munmap (mapid_t mapping){
     }
     delete_mmfile(mapping);    
 }
-*/
+
 
 
 
