@@ -20,6 +20,8 @@
 #define MAX_ARGC 3
 
 static struct lock file_lock;
+static mapid_t next_mapid = 0;
+static struct lock *mapid_lock;
 
 typedef struct system_call {
     char *name;
@@ -40,6 +42,7 @@ static void write (int *arg_ptr , struct intr_frame *f);
 static void seek (int *arg_ptr , struct intr_frame *f);
 static void tell (int *arg_ptr , struct intr_frame *f);
 static void close (int *arg_ptr , struct intr_frame *f);
+static mapid_t get_new_mapid(void);
 
 
 static const system_call system_calls[] = {
@@ -67,6 +70,7 @@ void
 syscall_init (void)
 {
     lock_init (&file_lock);
+    lock_init(&mapid_lock);
     intr_register_int (0x30, 3, INTR_ON, syscall_handler, "syscall");
 }
 
@@ -389,9 +393,11 @@ get_file_from_descriptor (int fd)
     }
     return NULL;
 }
-/*
+
 // creates a memory mapped file
-mapid_t mmap (int fd, void *addr){
+mapid_t 
+mmap (int fd, void *addr)
+{
 
     filesys_lock();
     struct file *file_to_map = get_file_from_descriptor(fd);
@@ -446,6 +452,7 @@ mapid_t mmap (int fd, void *addr){
             return -1;
         }
         // allocate new page acordingly
+        allocate_page(curr_addr, true, FILE_);
 
         // move on
         curr_addr += PGSIZE;
@@ -458,14 +465,19 @@ mapid_t mmap (int fd, void *addr){
     insert_mmfile (mapid, fd, addr);
     // insert into mmfile hash
     return mapid;
- 
+
 }
 
-static mapid_t next_mapid = 0;
-static mapid_t get_new_mapid(void){
-  return next_mapid++;
+static mapid_t
+get_new_mapid(void)
+{
+  lock_acquire(mapid_lock);
+  mapid_t new_id = next_mapid++;
+  lock_release(mapid_lock);
+  return new_id;
 }
 
+/*
 void munmap (mapid_t mapping){
     struct mmfile *mapped_file = find_mmfile(mapping);
     if(mapped_file == NULL){
