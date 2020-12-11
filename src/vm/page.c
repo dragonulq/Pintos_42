@@ -5,14 +5,14 @@
 #include "lib/kernel/list.h"
 #include "threads/vaddr.h"
 #include "vm/frame.h"
+#include <stdio.h>
+#include "vm/swap.h"
 #include "userprog/pagedir.h"
 #include "string.h"
-#include <stdio.h>
-
 
 static bool load_file (void *frame, file_info *f_info);
 static bool load_zero (void *frame);
-static bool load_swap (page *pg);
+static bool load_swap (void *, page *pg);
 static file_info* position_to_write_at (struct list *file_infos, void *upage);
 static bool load_files (struct page *pg, void *frame);
 
@@ -53,7 +53,7 @@ load_page (page *pg, void *upage)
     }
     else 
     {
-        success = load_swap (pg);
+        success = load_swap (new_frame, pg);
     }
     if (success)
     {
@@ -66,7 +66,7 @@ load_page (page *pg, void *upage)
     else
     {
         free_frame (new_frame);
-    }	    
+    }
     return success;    
 }
 
@@ -117,9 +117,10 @@ load_zero (void* frame)
 }	
 
 static bool
-load_swap (page *pg)
+load_swap (void *frame, page *pg)
 {
-    printf ("SWAPPING NOT IMPLEMENTED YET!");
+    load_swap_table (pg->swap_info.index, frame);
+    free_swap (pg->swap_info.index);
     return true;    
 }
 
@@ -133,9 +134,9 @@ find_page_sup_table (void *pg)
     page *result = NULL;
     for (; e != end; e = list_next (e))
     {
-	result = list_entry (e, struct page, elem);
+	    result = list_entry (e, struct page, elem);
         if (result->addr == pg)
-	    break;
+	        break;
         result = NULL;	
     }	    
     lock_release (&thread_current ()->lock_table);
@@ -155,7 +156,6 @@ file_info_init (file_info *f, struct file *file, size_t ofs,
     f->writable = writable;
 }
 
-
 static file_info*
 position_to_write_at (struct list *file_infos, void *upage)
 {
@@ -163,13 +163,12 @@ position_to_write_at (struct list *file_infos, void *upage)
     struct list_elem *end = list_end (file_infos);
     for (; e != end; e = list_next (e))
     {
-	file_info *f = list_entry (e, file_info, f_elem);
-	if (f->upage == upage)
-	{
-	    return f;
-	}    
- 
-    }	    
+	    file_info *f = list_entry (e, file_info, f_elem);
+	    if (f->upage == upage)
+	    {
+	        return f;
+	    }
+    }   
     return NULL;
 }    
 

@@ -287,7 +287,7 @@ seek (int *arg_ptr, struct intr_frame *f UNUSED)
 }
 
 static void
-tell (int *arg_ptr, struct intr_frame *f    )
+tell (int *arg_ptr, struct intr_frame *f)
 {
     int fd = *arg_ptr;
     filesys_lock ();
@@ -394,7 +394,6 @@ get_file_from_descriptor (int fd)
     return NULL;
 }
 
-
 // creates a memory mapped file
 mapid_t 
 mmap (int fd, void *addr)
@@ -500,15 +499,7 @@ void munmap (mapid_t mapping){
             file_write_at(file, file_page, PGSIZE, page_addr);
         }
         //deallocate_page(file_page);
-
         page_addr += PGSIZE;
     }
     delete_mmfile(mapping);    
 }
-
-
-
-
-
-
-

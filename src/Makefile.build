@@ -64,8 +64,9 @@ userprog_SRC += userprog/tss.c		# TSS management.
 
 # Virtual memory code
 vm_SRC = vm/frame.c		# Frame table.
-vm_SRC += vm/page.c         # Supplemental page table.
-vm_SRC += vm/mmap.c
+vm_SRC += vm/page.c     # Supplemental page table.
+vm_SRC += vm/mmap.c     # Memory-mapped files
+vm_SRC += vm/swap.c     # Swap table
 
 # Filesystem code.
 filesys_SRC  = filesys/filesys.c	# Filesystem core.

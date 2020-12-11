@@ -121,7 +121,7 @@ main (void)
 #endif
 
 #ifdef VM
-//  init_frame ();
+  init_swap ();
 #endif
 
   /* Start thread scheduler and enable interrupts. */

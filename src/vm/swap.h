@@ -4,8 +4,8 @@
 #include <stdbool.h>
 
 void init_swap (void);
-int store_swap (void *);
-void load_swap (int, void *);
+int  put_swap (void *);
+void load_swap_table (int, void *);
 void free_swap (int);
 
 #endif

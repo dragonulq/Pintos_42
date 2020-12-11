@@ -31,12 +31,16 @@ typedef struct page {
     uint32_t *pagedir;
     struct list_elem frame_elem; // Frame element for mapping page to frame
     struct frame *frame;    // Frame this page is allocated to
+    void *frame_addr;
     bool loaded;
     bool writable;
     struct list f_infos;
     bool dirty;
     bool accessed;    
     struct list_elem elem;
+    struct {
+        int index;
+    } swap_info;
 } page;
 
 struct page *allocate_page (void *, bool writable, enum page_type type);
