@@ -36,7 +36,6 @@ bool is_valid_wait (pid_t child_tid);
 void termination_message (int exit_status, const char *name);
 int update_own_handler (void);
 void update_children_handlers (void);
-static size_t get_position (struct list *f_infos);
 
 /* Starts a new thread running a user program loaded from
    FILENAME.  The new thread may be scheduled (and may even exit)
@@ -691,69 +690,46 @@ validate_segment (const struct Elf32_Phdr *phdr, struct file *file)
 static bool
 load_segment (struct file *file, off_t ofs, uint8_t *upage,
               uint32_t read_bytes, uint32_t zero_bytes, bool writable)
-{    
-    ASSERT((read_bytes + zero_bytes) % PGSIZE == 0);
-    ASSERT(pg_ofs(upage) == 0);
-    ASSERT(ofs % PGSIZE == 0);
+{
+    ASSERT ((read_bytes + zero_bytes) % PGSIZE == 0);
+    ASSERT (pg_ofs (upage) == 0);
+    ASSERT (ofs % PGSIZE == 0);
 
-    file_seek(file, ofs);
-    bool first_iter = true;
-    void *old_upage = upage;
+    file_seek (file, ofs);
     while (read_bytes > 0 || zero_bytes > 0)
-    {	
+    {
         /* Calculate how to fill this page.
            We will read PAGE_READ_BYTES bytes from FILE
            and zero the final PAGE_ZERO_BYTES bytes. */
-
+        size_t page_read_bytes = read_bytes < PGSIZE ? read_bytes : PGSIZE;
+        size_t page_zero_bytes = PGSIZE - page_read_bytes;
 
         /* Check if virtual page already allocated */
-        struct thread *t = thread_current();
-        //uint8_t *kpage = pagedir_get_page (t->pagedir, upage);
-        void *kpage;
-        //printf ("%d\n", ((void *) upage) == pg_round_down ((void *) upage));
-        if (((void *) upage) == pg_round_down ((void *) upage))
+        struct thread *t = thread_current ();
+        page *pg = find_page_sup_table (pg_round_down (upage));
+        bool found = true;
+        if (pg == NULL)
         {
-            kpage = pagedir_get_page(t->pagedir, upage);
+            found = false;
+            pg = allocate_page (upage, writable, FILE_);
         }
-        struct page *new_pg = NULL;
-        if (first_iter || (((void*) upage) - old_upage) >= PGSIZE)
+        if (found)
         {
-            if (!first_iter)
-            {
-                old_upage += PGSIZE;
-            }
-            if (kpage == NULL)
-	        {   	
-                new_pg = allocate_page(upage, writable, FILE_);
-
-                if (new_pg == NULL)
-		        {    
-                    return false;
-                }
-            }
-            else
-            {
-		        new_pg = find_page_sup_table(pg_round_down(upage));
-            }
+            free (pg->f_info);
         }
-	ASSERT (new_pg != NULL);
-	size_t pos = get_position (&new_pg->f_infos);
-	size_t page_read_bytes = (pos + read_bytes) < PGSIZE ? (pos + read_bytes) : (PGSIZE - pos);
-	size_t page_zero_bytes = (PGSIZE - page_read_bytes - pos) <= zero_bytes ?
-	                            (PGSIZE - page_read_bytes - pos) : zero_bytes;
-	struct list *f_infos = &new_pg->f_infos;
-	file_info *f_info = malloc (sizeof (file_info)); //check..
-        file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, pos, upage, writable);
-        list_push_back (f_infos, &f_info->f_elem);
+        pg->writable = writable || pg->writable;
+        file_info *f_info = malloc (sizeof (file_info)); //check..
+        file_info_init (f_info, file, ofs, page_read_bytes, page_zero_bytes, upage, writable);
+        pg->f_info = f_info;
 
-	/* Advance. */
-	read_bytes -= page_read_bytes;
-	zero_bytes -= page_zero_bytes;
-	upage += page_read_bytes + page_zero_bytes;
-	first_iter = false;
-    }    
+        /* Advance. */
+        read_bytes -= page_read_bytes;
+        zero_bytes -= page_zero_bytes;
+        upage += PGSIZE;
+    }
     return true;
 }
+
 
 /* Create a minimal stack by mapping a zeroed page at the top of
    user virtual memory. */
@@ -761,13 +737,13 @@ static bool
 setup_stack (void **esp)
 {
   //uint8_t *kpage;
-  void *kpage;
+  struct frame *kpage;
   bool success = false;
 
   kpage = get_frame (PAL_USER | PAL_ZERO);
   if (kpage != NULL)
     {
-      success = install_page (((uint8_t *) PHYS_BASE) - PGSIZE, kpage, true);
+      success = install_page (((uint8_t *) PHYS_BASE) - PGSIZE, kpage->phys_addr, true);
       if (success)
         *esp = PHYS_BASE;
       else
@@ -921,21 +897,7 @@ get_thread_from_tid (pid_t pid)
     return t;
 }
 
-/*This should be a small list*/
-static size_t
-get_position (struct list *f_infos)
-{
-    size_t result = 0;
-    struct list_elem *e = list_begin (f_infos);
-    struct list_elem *end = list_end (f_infos);
-    for (; e != end; e = list_next (e))
-    {
-            file_info *f = list_entry (e, file_info, f_elem);
-            result += f->read_bytes;
-            result += f->zero_bytes;
-    }
-    return result;
-}	
+
 
 
 

@@ -74,14 +74,14 @@ static bool delete_page_from_frame (void *addr) {
 }
 
 // Adds a page to the frame's list
-bool list_add_page (struct page *page, void *frame_addr) {
+bool list_add_page (struct page *pg, void *frame_addr) {
     struct frame *fr = find_page_frame (frame_addr);
 
     if (fr == NULL) {
         return false;
     }
     lock_acquire (&fr->map_lock);
-    list_push_back (&fr->pages, &page->frame_elem);
+    list_push_back (&fr->pages, &pg->frame_elem);
     lock_release (&fr->map_lock);
     
     return true;
@@ -100,21 +100,22 @@ struct frame *find_page_frame (void *addr) {
     return NULL;
 }
 
-void *get_frame (enum palloc_flags flag) {
-    void *addr = palloc_get_page (flag);
 
+struct frame* get_frame (enum palloc_flags flag) {
+    void *addr = palloc_get_page (flag);
+    struct frame *fr;
+    fr = (struct frame *) malloc (sizeof (struct frame));
     if (addr != NULL) {
         add_page_to_frame (addr);
         //find_page_frame (addr);
-        struct frame *fr;
-        fr = (struct frame *) malloc (sizeof (struct frame));
+
 
         if (fr == NULL) {
             return false;
         }
-        
+
         // Pinning the frame until the caller loads data to it
-        fr->pinned = true;
+        fr->pinned = false;
         fr->phys_addr = addr;
         list_init (&fr->pages);
         lock_init (&fr->map_lock);
@@ -123,11 +124,13 @@ void *get_frame (enum palloc_flags flag) {
         hash_insert (&frames, &fr->hash_elem);
         lock_release (&frames_lock);
     } else {
-        evict ();
+        //evict ();
+        PANIC("PLM");
     }
 
-    return addr;
+    return fr;
 }
+
 
 // Frees a given frame and also deletes the page in it
 void free_frame (struct frame *frame){
@@ -143,16 +146,16 @@ void free_frame (struct frame *frame){
 // Upon return, we ensure to unlock the frame if it
 // no longer holds the page. 
 // p->frame will not change until P is unlocked 
-void lock_frame (struct page *page){
+void lock_frame (struct page *pg){
 
-  struct frame *frame_allocated = page->frame;
+  struct frame *frame_allocated = pg->frame;
   if (frame_allocated != NULL) {
       lock_acquire (&frame_allocated->lock);
-      if (frame_allocated != page->frame) {
+      if (frame_allocated != pg->frame) {
           // if the page's frame has been changed
           // we should unlock frame_allocated
           lock_release (&frame_allocated->lock);
-          ASSERT (page->frame == NULL); 
+          ASSERT (pg->frame == NULL);
         } 
     }
 }

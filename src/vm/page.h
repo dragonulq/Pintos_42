@@ -20,12 +20,11 @@ typedef struct file_info {
     size_t zero_bytes;
     struct list_elem f_elem;
     bool writable;
-    int pos;                 // page position in which we start writing    
     void *upage;             // The address at which the fault occured
 } file_info;
 
 typedef struct page {
-    enum page_type page_type; 	
+    enum page_type page_type;
     void *addr;             // User virtual address
     struct thread *thread;  // Owning thread
     uint32_t *pagedir;
@@ -34,9 +33,9 @@ typedef struct page {
     void *frame_addr;
     bool loaded;
     bool writable;
-    struct list f_infos;
+    file_info *f_info;
     bool dirty;
-    bool accessed;    
+    bool accessed;
     struct list_elem elem;
     struct {
         int index;
@@ -45,13 +44,15 @@ typedef struct page {
 
 struct page *allocate_page (void *, bool writable, enum page_type type);
 void deallocate_page (void *vaddr);
-void file_info_init (file_info *f, struct file *file, size_t ofs, 
-		     size_t read_bytes, size_t zero_bytes, size_t pos, void *upage, bool writable);
+void file_info_init (file_info *f, struct file *file, size_t ofs,
+                     size_t read_bytes, size_t zero_bytes, void *upage, bool writable);
 bool lock_page (const void *, bool will_write);
 void unlock_page (const void *);
-bool load_page (struct page *page, void *upage);
+bool load_page (struct page *pg, void *upage);
+bool unload_page (struct page *pg);
 bool new_stack_page (void *addr);
 struct page* find_page_sup_table (void *pg);
 void page_exit (void);
 
 #endif
+
