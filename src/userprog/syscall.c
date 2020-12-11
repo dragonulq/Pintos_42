@@ -499,7 +499,7 @@ void munmap (mapid_t mapping){
             // the page's offset
             file_write_at(file, file_page, PGSIZE, page_addr);
         }
-        deallocate_page(file_page);
+        //deallocate_page(file_page);
 
         page_addr += PGSIZE;
     }
