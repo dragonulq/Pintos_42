@@ -33,7 +33,7 @@ typedef struct page {
     void *frame_addr;
     bool loaded;
     bool writable;
-    file_info *f_info;
+    file_info *f_info;       //struct which has info about how to write
     bool dirty;
     bool accessed;
     struct list_elem elem;

@@ -13,7 +13,9 @@
 static bool load_file (void *frame, file_info *f_info);
 static bool load_zero (void *frame);
 static bool load_swap (void *, page *pg);
-static file_info* position_to_write_at (struct list *file_infos, void *upage);
+
+/*Allocates memory for a virtual page, initialises it and 
+  puts it into the sup_table*/
 
 struct page*
 allocate_page (void *vaddr, bool writable, enum page_type type)
@@ -34,6 +36,8 @@ allocate_page (void *vaddr, bool writable, enum page_type type)
     }
     return p;
 }
+
+/*Gets a frame, loads the page into it and updates the pagedir*/
 
 bool
 load_page (page *pg, void *upage)
@@ -69,6 +73,8 @@ load_page (page *pg, void *upage)
     return success;
 }
 
+/*Writes the page to swap*/
+
 bool
 unload_page (page *pg)
 {
@@ -78,6 +84,8 @@ unload_page (page *pg)
     pagedir_clear_page (pg->pagedir, pg->addr);
     return true;
 }
+
+/*Allocates a new page to allow stack growth*/
 
 bool
 new_stack_page (void *addr)
@@ -117,6 +125,8 @@ load_swap (void *frame, page *pg)
     return true;
 }
 
+/*Finds the page which starts at address pg in sup_table */
+
 page*
 find_page_sup_table (void *pg)
 {
@@ -136,6 +146,8 @@ find_page_sup_table (void *pg)
     return result;
 }
 
+/*Initialise the file_info struct */
+
 void
 file_info_init (file_info *f, struct file *file, size_t ofs,
                 size_t read_bytes, size_t zero_bytes, void *upage, bool writable)
@@ -146,20 +158,6 @@ file_info_init (file_info *f, struct file *file, size_t ofs,
     f->zero_bytes = zero_bytes;
     f->upage = upage;
     f->writable = writable;
-}
-
-static file_info*
-position_to_write_at (struct list *file_infos, void *upage)
-{
-    struct list_elem *e = list_begin (file_infos);
-    struct list_elem *end = list_end (file_infos);
-    for (; e != end; e = list_next (e))
-    {
-        file_info *f = list_entry (e, file_info, f_elem);
-        if (f->upage == upage)
-            return f;
-    }
-    return NULL;
 }
 
 void deallocate_page (void *vaddr);

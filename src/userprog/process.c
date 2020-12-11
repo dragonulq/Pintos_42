@@ -687,6 +687,12 @@ validate_segment (const struct Elf32_Phdr *phdr, struct file *file)
 
    Return true if successful, false if a memory allocation error
    or disk read error occurs. */
+
+/*Implemented lazy-loading, whenever we want to read a 
+ * segment, we just create an entry in the sup_table,
+ * or find the page if it already exists and retain
+ * the necessary information in that entry */  
+
 static bool
 load_segment (struct file *file, off_t ofs, uint8_t *upage,
               uint32_t read_bytes, uint32_t zero_bytes, bool writable)
@@ -730,8 +736,9 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
     return true;
 }
 
-/* Create a minimal stack by mapping a zeroed page at the top of
-   user virtual memory. */
+/*Instead of getting a frame we just 
+ * create a sup_table entry and modify esp*/
+
 static bool
 setup_stack (void **esp)
 {

@@ -172,8 +172,13 @@ page_fault (struct intr_frame *f)
   // Check the stack access
   void *pg_addr = pg_round_down (fault_addr);
   struct page *fault_page = find_page_sup_table (pg_addr);
+
+  /*Can't write to a read-only page */
+
   if (write && fault_page != NULL && !fault_page->writable)
       exception_exit (-2);
+
+  /*If we find it in the sup_table, we just load it*/
 
   if (fault_page != NULL)
   {
@@ -181,6 +186,9 @@ page_fault (struct intr_frame *f)
           return;
       exception_exit (-3);
   }
+
+  /*Check if we need to grow the stack*/
+
   if (check_stack_access (f->esp, fault_addr))
   {
       if (new_stack_page (fault_addr))
@@ -188,7 +196,7 @@ page_fault (struct intr_frame *f)
       exception_exit (-4);
   }
 
-  // Not sure if we still have to deal with user access.
+  /* Otherwise we just kill the process*/
 
   /* To implement virtual memory, delete the rest of the function
      body, and replace it with code that brings in the page to
