@@ -10,6 +10,7 @@ static unsigned mmfile_hash_func (const struct hash_elem *e, void *aux) {
     return hash_int ((unsigned)mmfile->mapid);
 }
 
+// a hash comparison function, mmfile are compared by their ids 
 static bool mmfile_hash_less (const struct hash_elem *a,
                               const struct hash_elem *b,
                               void *aux) {
@@ -19,12 +20,13 @@ static bool mmfile_hash_less (const struct hash_elem *a,
     return (mmfile1->mapid) < (mmfile2->mapid);
 }
 
+// Initialises the hash map and memory mapped file lock
 void init_mmfile (void) {
    hash_init(&mmfile_hash, mmfile_hash_func, mmfile_hash_less, NULL);
    lock_init (&mmfile_lock);
 }
 
-
+// Finds a memory mapped file from the hash map given a mapid
 struct mmfile *find_mmfile (mapid_t mapid){
 
     struct mmfile mapped_file;
@@ -38,6 +40,7 @@ struct mmfile *find_mmfile (mapid_t mapid){
     return NULL;
 }
 
+// Adds a new memory mapped file with specified values to the hash map 
 void insert_mmfile (mapid_t mapid, int fd, void *start_addr, void* end_addr){
      struct mmfile *mapped_file = 
          (struct mmfile *) malloc (sizeof (struct mmfile));
@@ -55,6 +58,7 @@ void insert_mmfile (mapid_t mapid, int fd, void *start_addr, void* end_addr){
      lock_release(&mmfile_lock);
 }
 
+// removes the memory mapped file with mapid from the hash map 
 bool delete_mmfile (mapid_t mapid){
     struct mmfile *mapped_file = find_mmfile(mapid);
     if (mapped_file == NULL)
