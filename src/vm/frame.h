@@ -12,9 +12,9 @@
 // A physical frame structure
 struct frame {
     struct lock lock;           // Prevent simultaneous access.
-    struct lock map_lock;      // Lock for page map list.
+    struct lock map_lock;       // Lock for page map list.
     void *kaddr_base;           // Kernel virtual base address.
-    void *phys_addr;     // Physical address of the frame.
+    void *phys_addr;            // Physical address of the frame.
     struct hash_elem hash_elem; // Hash element for the hash frame table.
     struct list_elem list_elem; // List element for eviction list.
     struct list pages;          // Pages mapped to current frame.
@@ -24,12 +24,12 @@ struct frame {
 void init_frame (void);
 void free_frame (struct frame *);
 struct frame* get_frame (enum palloc_flags flag);
-void lock_frame (struct page *pg);
+void lock_frame (struct page *);
 void unlock_frame (struct frame *);
 struct frame *get_next_victim (void);
-void pin_frame (void *addr);
-void unpin_frame (void *addr);
-bool list_add_page (struct page *pg, void *);
+void pin_frame (void *);
+void unpin_frame (void *);
+bool list_add_page (struct page *, void *);
 
 //struct frame *find_free_frame (size_t i, struct page *page);
 

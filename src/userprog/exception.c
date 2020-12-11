@@ -167,36 +167,24 @@ page_fault (struct intr_frame *f)
 
   check_ptr (fault_addr);
   if (fault_addr == NULL)
-  {
-      printf("first_exception");
       exception_exit (-1);
-  }
-  //check the stack access
 
+  // Check the stack access
   void *pg_addr = pg_round_down (fault_addr);
   struct page *fault_page = find_page_sup_table (pg_addr);
-  //struct frame *new_frame = (struct frame*) get_frame (PAL_USER | PAL_ZERO);
-  /*if (write && fault_page != NULL && !fault_page->writable)
-  {
-      printf("second_exception");
+  if (write && fault_page != NULL && !fault_page->writable)
       exception_exit (-2);
-  }*/
-  if (fault_page != NULL )
+
+  if (fault_page != NULL)
   {
       if (load_page (fault_page, fault_addr))
-      {
           return;
-      }
-      printf("third_exception");
       exception_exit (-3);
   }
   if (check_stack_access (f->esp, fault_addr))
   {
-      if(new_stack_page (fault_addr))
-      {
+      if (new_stack_page (fault_addr))
           return;
-      }
-      printf("fourth_exception");
       exception_exit (-4);
   }
 
@@ -212,6 +200,7 @@ page_fault (struct intr_frame *f)
           user ? "user" : "kernel");
   kill (f);
 }
+
 static bool
 check_stack_access (const void *esp, void *addr)
 {

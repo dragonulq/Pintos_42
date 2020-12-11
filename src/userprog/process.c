@@ -730,15 +730,14 @@ load_segment (struct file *file, off_t ofs, uint8_t *upage,
     return true;
 }
 
-
 /* Create a minimal stack by mapping a zeroed page at the top of
    user virtual memory. */
 static bool
 setup_stack (void **esp)
 {
-
   struct page *pg = allocate_page (((uint8_t *) PHYS_BASE) - PGSIZE, true, ZERO);
-    *esp = PHYS_BASE;
+  *esp = PHYS_BASE;
+
   return true;
 }
 
@@ -768,28 +767,7 @@ process_current (void)
     return thread_current ()->process;
 }
 
-/*process*
-get_process_from_tid (tid_t tid)
-{
-    process *result = NULL;
-    enum intr_level old_level = intr_disable ();
-    struct list_elem *e = list_begin (&all_list);
-    struct list_elem *end = list_end (&all_list);
-    for (;e != end; e = list_next (e))
-    {
-        struct thread *t = list_entry (e, struct thread, allelem);
-        if (t->tid == tid)
-        {
-            result = t->process;
-            break;
-        }    
-    }    
-    intr_set_level (old_level); 
-    return result;
-} */
-
 #define MAX_NAME_LENGTH 16
-
 
 void
 init_process (process **p, pid_t pid)
@@ -885,16 +863,3 @@ get_thread_from_tid (pid_t pid)
     intr_set_level (old_level);
     return t;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

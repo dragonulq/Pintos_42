@@ -2,23 +2,24 @@
 #include "vm/frame.h"
 #include "vm/page.h"
 #include "threads/synch.h"
-/*#include "threads/init.h"*/
 #include "threads/malloc.h"
 #include "threads/palloc.h"
-
 #include "userprog/pagedir.h"
-
 #include "threads/vaddr.h"
-
-// static size_t frame_cnt;
 
 // Global lock to ensure synchronisation over frame operations.
 static struct lock frames_lock;
+
+// Global lock to ensure synchronisation while evicting
 static struct lock eviction_lock;
+
 // Global hash for executing the change of frames.
 static struct hash frames;
+
 // List of frames for the clock replacemtn algorithm
 static struct list eviction_list;
+
+// Next expected frame to be evicted
 static struct list_elem *next_victim;
 
 int frame_hash (const struct hash_elem *, void *);
@@ -26,11 +27,11 @@ bool frame_less (const struct hash_elem *, const struct hash_elem *, void *);
 static bool add_page_to_frame (void *);
 static bool delete_page_from_frame (void *);
 static struct frame *find_page_frame (void *);
-static void evict (void);
+static void *evict (void);
 static bool victim_is_accessed (struct frame *);
 static void update_next_victim (void);
 
-// Initialises the frame table
+// Initialises the frame table.
 void init_frame (void) {
     lock_init (&frames_lock);
     lock_init (&eviction_lock);
@@ -38,7 +39,7 @@ void init_frame (void) {
     list_init (&eviction_list);
 }
 
-// Attributes frame to the given page
+// Attributes frame to the given page.
 static bool add_page_to_frame (void *addr) {
     struct frame *fr;
     fr = (struct frame*) malloc (sizeof (struct frame));
@@ -62,9 +63,8 @@ static bool delete_page_from_frame (void *addr) {
         return false;
     lock_acquire (&frames_lock);
     if (next_victim != NULL) {
-        if (fr == list_entry (next_victim, struct frame, list_elem)) {
+        if (fr == list_entry (next_victim, struct frame, list_elem))
             update_next_victim ();
-        }
     }
     hash_delete (&frames, &fr->hash_elem);
     list_remove (&fr->list_elem);
@@ -73,7 +73,7 @@ static bool delete_page_from_frame (void *addr) {
     return true;
 }
 
-// Adds a page to the frame's list
+// Adds a page to the frame's list.
 bool list_add_page (struct page *pg, void *frame_addr) {
     struct frame *fr = find_page_frame (frame_addr);
 
@@ -105,14 +105,11 @@ struct frame* get_frame (enum palloc_flags flag) {
     void *addr = palloc_get_page (flag);
     struct frame *fr;
     fr = (struct frame *) malloc (sizeof (struct frame));
+    if (fr == NULL)
+        return false;
     if (addr != NULL) {
         add_page_to_frame (addr);
-        //find_page_frame (addr);
-
-
-        if (fr == NULL) {
-            return false;
-        }
+        fr = find_page_frame (addr);
 
         // Pinning the frame until the caller loads data to it
         fr->pinned = false;
@@ -124,8 +121,7 @@ struct frame* get_frame (enum palloc_flags flag) {
         hash_insert (&frames, &fr->hash_elem);
         lock_release (&frames_lock);
     } else {
-        //evict ();
-        PANIC("MUIE AUR");
+        fr = evict ();
     }
 
     return fr;
@@ -133,25 +129,22 @@ struct frame* get_frame (enum palloc_flags flag) {
 
 
 // Frees a given frame and also deletes the page in it
-void free_frame (struct frame *frame){
-    ASSERT (lock_held_by_current_thread (&frame->lock));
-    
+void free_frame (struct frame *frame) {
     delete_page_from_frame (&frame->phys_addr);
     palloc_free_page (&frame->phys_addr);
-
-    lock_release (&frame->lock);
 }
 
 // If the given page has a frame we lock it into memory.
 // Upon return, we ensure to unlock the frame if it
 // no longer holds the page. 
 // p->frame will not change until P is unlocked 
-void lock_frame (struct page *pg){
+void lock_frame (struct page *pg) {
 
   struct frame *frame_allocated = pg->frame;
   if (frame_allocated != NULL) {
       lock_acquire (&frame_allocated->lock);
       if (frame_allocated != pg->frame) {
+
           // if the page's frame has been changed
           // we should unlock frame_allocated
           lock_release (&frame_allocated->lock);
@@ -162,7 +155,7 @@ void lock_frame (struct page *pg){
 
 // Unlocks frame allowing it to be evicted.
 // Frame must be locked by the current process. 
-void unlock_frame (struct frame *frame){
+void unlock_frame (struct frame *frame) {
     ASSERT (lock_held_by_current_thread (&frame->lock));
     lock_release (&frame->lock);
 }
@@ -186,24 +179,24 @@ bool frame_less (const struct hash_elem *fr1, const struct hash_elem *fr2,
 // Pins a frame given its address
 void pin_frame (void *addr) {
     struct frame *fr = find_page_frame (addr);
-    if (fr != NULL) {
+    if (fr != NULL)
         fr->pinned = true;
-    }
 }
 
 // Unpins a frame given its address 
 void unpin_frame (void *addr) {
     struct frame *fr = find_page_frame (addr);
-    if (fr != NULL) {
+    if (fr != NULL)
         fr->pinned = false;
-    }
 }
 
+// Obtains the next victim according to the clock algorithm
 struct frame *get_next_victim () {
-    if (next_victim == NULL || next_victim == list_end (&eviction_list)){
+    if (next_victim == NULL || next_victim == list_end (&eviction_list))
         next_victim = list_begin (&eviction_list);
-    }
-    if (next_victim != NULL){
+
+    if (next_victim != NULL) {
+
       // Get the frame struct corresponding to the list elem
       struct frame *f = list_entry (next_victim, struct frame, list_elem);
       return f;
@@ -219,6 +212,8 @@ static void update_next_victim () {
     }
 }
 
+// Checks whether the frame has been accessed
+// in order to update the next victim frame.
 static bool victim_is_accessed (struct frame *potential_victim){
     struct list_elem *e = list_begin (&potential_victim->pages);
    
@@ -228,9 +223,9 @@ static bool victim_is_accessed (struct frame *potential_victim){
         if (pagedir_is_accessed (potential_page->pagedir,
                                  potential_page->addr))
         {
-            // this page has been recently
+            // This page has been recently
             // accessed, so we set the accessed
-            // bit to 0 and return true 
+            // bit to 0 and return true.
             pagedir_set_accessed (potential_page->pagedir, 
                                   potential_page->addr, false);
             return true;
@@ -239,33 +234,37 @@ static bool victim_is_accessed (struct frame *potential_victim){
     return false;
 }
 
-static void evict () {
+// Eviction done according to the clock replacement algorithm
+// Given a list of frame, we just obtain the next frame in the list ot evict.
+// If the current frame is the last one, then the eviction process passes
+//      to the first frame in the list.
+static void *evict () {
     struct frame *victim = NULL;
     lock_acquire (&eviction_lock);
     lock_acquire (&frames_lock);
   
     while (victim == NULL) {
 
-        // a victim has not been found yet
+        // A victim has not been found yet.
         struct frame *victim_frame = get_next_victim ();
         ASSERT (victim_frame != NULL);
         
         if (victim_frame->pinned || victim_is_accessed (victim_frame)) {
-                // if the victim frame has been 
+                // If the victim frame has been 
                 // recently accessed, update next
-                // victim and continue
+                // victim and continue.
                 update_next_victim ();
                 continue;
         }
         victim = victim_frame;
-        // if the victim frame has
+        // If the victim frame has
         // not been recently accessed
-        // a victim has been found
+        // a victim has been found.
     }
-    //list_remove (&victim->list_elem);
     lock_release (&eviction_lock);
     lock_release (&frames_lock);
 
-    // free this victim frame.
+    // Free this victim frame.
     free_frame (victim);
+    return victim;
 }
