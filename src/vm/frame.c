@@ -125,7 +125,7 @@ struct frame* get_frame (enum palloc_flags flag) {
         lock_release (&frames_lock);
     } else {
         //evict ();
-        PANIC("PLM");
+        PANIC("MUIE AUR");
     }
 
     return fr;

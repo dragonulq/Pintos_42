@@ -176,11 +176,11 @@ page_fault (struct intr_frame *f)
   void *pg_addr = pg_round_down (fault_addr);
   struct page *fault_page = find_page_sup_table (pg_addr);
   //struct frame *new_frame = (struct frame*) get_frame (PAL_USER | PAL_ZERO);
-  if (write && fault_page != NULL && !fault_page->writable)
+  /*if (write && fault_page != NULL && !fault_page->writable)
   {
       printf("second_exception");
       exception_exit (-2);
-  }
+  }*/
   if (fault_page != NULL )
   {
       if (load_page (fault_page, fault_addr))
